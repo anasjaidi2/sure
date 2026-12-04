@@ -1,0 +1,14 @@
+/node_modules/
+/.next/
+/out/
+/coverage/
+*.tsbuildinfo
+*.log
+.env*
+!/.env.example
+.pnpm-store/
+/.agents/
+/.aws/
+/.codex/
+
+/next-env.d.ts
