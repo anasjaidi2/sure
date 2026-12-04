@@ -1,6 +1,11 @@
 ---
 ar:
   zakat:
+    result_explanation:
+      duplicate_entry_removed: انخفضت النتيجة بعد حذف قيد مكرر.
+      cause_unknown: سبب تغيّر النتيجة غير مؤكّد.
+      unavailable: تعذّرت مقارنة النتيجتين.
+      updating: التقييم قيد التحديث. تحقّق مجددًا بعد اكتمال المزامنة.
     navigation: زكاتي
     preview: تجريبي
     policy: النقد وفق المذهب الحنفي · نصاب الفضة
