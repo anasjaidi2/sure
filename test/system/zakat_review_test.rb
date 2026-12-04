@@ -9,6 +9,8 @@ class ZakatReviewTest < ApplicationSystemTestCase
 
     click_link "زكاتي", visible: true
     click_link "جرّب باستخدام بيانات العرض"
+    assert_text "بيانات عرض تجريبية"
+    assert_field "تاريخ التقييم", with: "2026-12-04"
     click_button "راجع الأموال"
     assert_selector "[dir=rtl] h1", text: "مراجعة الأموال"
     assert_selector "legend", text: "المسكن"
