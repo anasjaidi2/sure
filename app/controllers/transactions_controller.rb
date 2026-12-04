@@ -150,8 +150,10 @@ class TransactionsController < ApplicationController
 
     @entry = account.entries.new(entry_params_with_idempotency_key(idempotency_key))
 
-    if @entry.save
-      @entry.sync_account_later
+    saved = Entry.transaction do
+      @entry.save.tap { |success| @entry.sync_account_later if success }
+    end
+    if saved
       @entry.lock_saved_attributes!
       @entry.mark_user_modified!
       @entry.transaction.lock_attr!(:tag_ids) if @entry.transaction.tags.any?
@@ -179,8 +181,12 @@ class TransactionsController < ApplicationController
   def update
     rule_input = @entry.rule_input_snapshot
 
-    if @entry.update(permitted_entry_params)
-      sync_needed = @entry.saved_changes_affect_balances?
+    saved = Entry.transaction do
+      @entry.update(permitted_entry_params).tap do |success|
+        @entry.sync_account_later if success && @entry.saved_changes_affect_balances?
+      end
+    end
+    if saved
       transaction = @entry.transaction
       transaction.record_category_usage!
 
@@ -196,7 +202,6 @@ class TransactionsController < ApplicationController
       @entry.lock_saved_attributes!
       @entry.mark_user_modified!
       @entry.transaction.lock_attr!(:tag_ids) if @entry.transaction.tags.any?
-      @entry.sync_account_later if sync_needed
       @entry.apply_immediate_rules_later(changed_from: rule_input)
 
       notes_changed = @entry.saved_change_to_notes?

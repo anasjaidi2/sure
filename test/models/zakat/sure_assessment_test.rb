@@ -64,13 +64,57 @@ class ZakatSureAssessmentTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { assess(session: other_session) }
   end
 
+  test "explains rental property without assessing principal or counting credited rent twice" do
+    property = accounts(:property)
+    @request[:account_ids] << property.id
+    rental = property_evidence(:rent, rent_account_id: @account.id)
+    result = assess(properties: { [ @owner.id, property.id ] => rental })
+
+    assert_equal "800.00", result[:display_amount]
+    item = result[:items].find { |row| row[:id] == property.id }
+    assert_equal :excluded, item[:status]
+    assert_equal %i[rental_property_principal rent_represented_in_cash], item[:reason_codes]
+    assert_nil item[:original_amount]
+    assert_nil item[:eligible_amount]
+  end
+
+  test "keeps the amount blank when a selected property has ambiguous purpose" do
+    property = accounts(:property)
+    @request[:account_ids] << property.id
+    inherited = property_evidence(:resale).merge(acquisition: :inheritance)
+    result = assess(properties: { [ @owner.id, property.id ] => inherited })
+
+    assert_equal :needs_review, result[:assessment_status]
+    assert_nil result[:display_amount]
+    item = result[:items].find { |row| row[:id] == property.id }
+    assert_equal %i[resale_requires_review], item[:reason_codes]
+  end
+
+  test "rejects a shared cash account revoked before the assessment is returned" do
+    member = users(:family_member)
+    session = member.sessions.create!
+    evidence = { [ member.id, @account.id ] => 1 }
+    assert_equal "800.00", assess(session:, shares: evidence)[:display_amount]
+
+    Zakat::AssessmentV1.any_instance.expects(:call).with do
+      account_shares(:depository_shared_with_member).destroy!
+      true
+    end.returns({ display_amount: "800.00" })
+    assert_raises(ArgumentError) { assess(session:, shares: evidence) }
+  end
+
   private
 
-    def assess(session: @session)
+    def property_evidence(kind, **options)
+      { acquired_on: @start, acquisition: :purchase, ownership_share: 1,
+        purposes: [ Zakat::PropertyClassification::Purpose.new(@start, kind) ] }.merge(options)
+    end
+
+    def assess(session: @session, shares: { [ @owner.id, @account.id ] => 1 }, properties: {})
       Current.set(session:) do
         Zakat::SureAssessment.new(request: @request, assessment_id: "authorized-test",
-          verified_shares: { [ @owner.id, @account.id ] => 1 }, silver_prices: @prices,
-          precision: 2, eligible_owner: true, total_loss_status: :ruled_out).call
+          verified_shares: shares, silver_prices: @prices, precision: 2, eligible_owner: true,
+          total_loss_status: :ruled_out, property_evidence: properties).call
       end
     end
 end

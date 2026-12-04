@@ -1,10 +1,13 @@
+require "bigdecimal"
+
 module Zakat
   class PropertyClassification
     Purpose = Data.define(:effective_on, :kind)
     Result = Data.define(:status, :reason, :rent_account_id)
 
     def self.call(as_of:, acquired_on:, acquisition:, ownership_share:, purposes:, rent_account_id: nil)
-      unless ownership_share.is_a?(Numeric) && ownership_share.finite? && ownership_share.positive? && ownership_share <= 1
+      unless (ownership_share.is_a?(Integer) || ownership_share.is_a?(BigDecimal)) &&
+          ownership_share.finite? && ownership_share.positive? && ownership_share <= 1
         return Result.new(:needs_review, :unproven_property_share, nil)
       end
 

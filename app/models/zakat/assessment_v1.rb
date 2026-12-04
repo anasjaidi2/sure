@@ -12,7 +12,7 @@ module Zakat
     }.freeze
 
     def initialize(request:, assessment_id:, snapshot:, accounts:, rates:, silver_prices:,
-                   precision:, eligible_owner:, total_loss_status:)
+                   precision:, eligible_owner:, total_loss_status:, properties: {})
       @request = request
       @assessment_id = assessment_id
       @snapshot = snapshot
@@ -22,13 +22,14 @@ module Zakat
       @precision = precision
       @eligible_owner = eligible_owner
       @total_loss_status = total_loss_status
+      @properties = properties
     end
 
     def call
       raise ArgumentError, "Unsupported zakat policy" unless @request.fetch(:policy_id) == CashAssessment::POLICY
 
       selected_ids = @request[:account_ids]
-      if selected_ids && !(selected_ids - @accounts.keys).empty?
+      if selected_ids && !(selected_ids - @accounts.keys - @properties.keys).empty?
         raise ArgumentError, "Account selection unavailable"
       end
 
@@ -40,6 +41,8 @@ module Zakat
       close = anniversary ? [ date, anniversary ].min : date
       evidence = accounts.transform_values { |account| convert_history(account, start, close) }
       items = accounts.map { |id, account| item(id, account, evidence.fetch(id), close) }
+      properties = selected_ids ? @properties.slice(*selected_ids) : @properties
+      items.concat(properties.map { |id, property| property_item(id, property, date, items) })
       totals = {}
       if start && !accounts.empty?
         (start..close).each do |day|
@@ -64,12 +67,17 @@ module Zakat
           items.any? { |entry| entry[:reason_codes].include?(:fx_rate_missing) }
         reason = :fx_rate_missing
       end
+      if items.any? { |entry| entry[:kind] == :property && entry[:status] == :needs_review }
+        status = :needs_review
+        reason = :property_purpose_ambiguous
+      end
       definitive = %i[calculated not_due].include?(status)
       missing = items.filter_map do |entry|
         code = entry[:reason_codes].first
-        next if entry[:status] == :included
+        next if %i[included excluded].include?(entry[:status])
 
         action = :review_exchange_rate if code == :fx_rate_missing
+        action = :review_property_purpose if entry[:kind] == :property
         { field: code == :fx_rate_missing ? :exchange_rate : code, item_id: entry[:id], code:, action: }
       end
       if !definitive && missing.none? { |field| field[:code] == reason }
@@ -178,6 +186,23 @@ module Zakat
           original_currency: row && account.fetch(:currency),
           ownership_share: decimal(account[:ownership_share]), eligible_amount: decimal(converted),
           balance_source_id: row && row[:source_id], reason_codes: [ reason ], reference_ids: [ REFERENCES.first ] }
+      end
+
+      def property_item(id, property, date, cash_items)
+        evidence = property.fetch(:evidence)
+        share = evidence[:ownership_share]
+        classification = PropertyClassification.call(as_of: date, acquired_on: evidence[:acquired_on],
+          acquisition: evidence[:acquisition], ownership_share: share, purposes: evidence.fetch(:purposes, []),
+          rent_account_id: evidence[:rent_account_id])
+        reasons = [ classification.reason == :primary_residence ? :personal_residence_exempt : classification.reason ]
+        if cash_items.any? { |item| item[:id] == classification.rent_account_id && item[:status] == :included }
+          reasons << :rent_represented_in_cash
+        end
+        references = classification.reason == :primary_residence ? [ "hanafi_personal_residence" ] : [ REFERENCES.first ]
+        { id:, kind: :property, label: property.fetch(:label), status: classification.status,
+          balance_date: nil, original_amount: nil, original_currency: nil,
+          ownership_share: classification.reason == :unproven_property_share ? nil : decimal(share),
+          eligible_amount: nil, balance_source_id: nil, reason_codes: reasons, reference_ids: references }
       end
   end
 end

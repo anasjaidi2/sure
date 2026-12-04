@@ -96,7 +96,7 @@ class Entry < ApplicationRecord
   }
 
   before_destroy :prevent_individual_child_deletion, if: :split_child?
-  after_save :track_earliest_saved_date, if: :saved_change_to_date?
+  after_save :track_affected_sync_windows
 
   # Any other write of `excluded` (a user toggling it, a reconciliation) ends the
   # "excluded automatically" state, so a later booking cannot override it. This
@@ -511,9 +511,22 @@ class Entry < ApplicationRecord
   #
   # @return [void]
   def sync_account_later
-    sync_start_date = [ @earliest_saved_date, date_previously_was, date ].compact.min unless destroyed?
+    previous_date = date_previously_was unless saved_change_to_account_id?
+    sync_start_date = [ @earliest_saved_date, previous_date, date ].compact.min unless destroyed?
+    previous_windows = @previous_account_sync_windows || {}
+
+    if previous_windows.empty?
+      account.sync_later(window_start_date: sync_start_date, after_running: true)
+    else
+      windows = previous_windows.merge(account_id => sync_start_date) do |_, previous, current|
+        [ previous, current ].min if current
+      end
+      Account.where(id: windows.keys).order(:id).each do |affected_account|
+        affected_account.sync_later(window_start_date: windows.fetch(affected_account.id), after_running: true)
+      end
+    end
     @earliest_saved_date = nil
-    account.sync_later(window_start_date: sync_start_date)
+    @previous_account_sync_windows = nil
 
     # No scheduled? gate here: schedule_for judges "future" in the family's
     # time zone, and the app-zone check would skip entries that are still
@@ -1116,12 +1129,17 @@ class Entry < ApplicationRecord
       child_entries.where(entryable_type: "Transaction").select(:entryable_id)
     end
 
-    # Remembers the earliest date this entry had before any save that changed
-    # it, for sync_account_later to use as the sync window start.
-    #
-    # @return [Date]
-    def track_earliest_saved_date
-      @earliest_saved_date = [ @earliest_saved_date, date_before_last_save ].compact.min
+    # Each account must rebuild from the first date the entry affected there.
+    def track_affected_sync_windows
+      if saved_change_to_account_id? && account_id_before_last_save
+        @previous_account_sync_windows ||= {}
+        previous_id = account_id_before_last_save
+        @previous_account_sync_windows[previous_id] =
+          [ @previous_account_sync_windows[previous_id], @earliest_saved_date, date_before_last_save ].compact.min
+        @earliest_saved_date = nil
+      elsif saved_change_to_date?
+        @earliest_saved_date = [ @earliest_saved_date, date_before_last_save ].compact.min
+      end
     end
 
     def cannot_unexclude_split_parent

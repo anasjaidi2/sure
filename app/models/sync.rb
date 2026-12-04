@@ -208,10 +208,13 @@ class Sync < ApplicationRecord
           next
         end
 
-        start!
+        target = syncable
+        # Re-read the status and bounds under the same row lock used by
+        # schedulers expanding a pending sync window.
+        next unless with_lock { may_start? && start! }
 
         begin
-          syncable.perform_sync(self)
+          target.perform_sync(self)
         rescue => e
           # Re-check state under a row lock (with_lock reloads): the sync may
           # have been terminalized externally (marked stale by SyncCleanerJob)

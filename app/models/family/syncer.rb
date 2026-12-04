@@ -10,12 +10,17 @@ class Family::Syncer
     family.sync_trial_status!
 
     # Schedule child syncs
+    options = { parent_sync: sync, window_start_date: sync.window_start_date, window_end_date: sync.window_end_date }
     child_syncables.each do |syncable|
       # Cooperative cancellation: stop fanning out child syncs once a cancel
       # has been requested (fresh read — the flag is set from another process).
       break if sync.cancel_requested?
 
-      syncable.sync_later(parent_sync: sync, window_start_date: sync.window_start_date, window_end_date: sync.window_end_date)
+      if syncable.is_a?(Account)
+        syncable.sync_later(**options, after_running: true)
+      else
+        syncable.sync_later(**options)
+      end
     end
   end
 

@@ -7,13 +7,16 @@ class Transactions::BulkDeletionsController < ApplicationController
                       .where(account_id: writable_account_ids)
                       .where(parent_entry_id: nil)
     kept = []
-    destroyed = entries_scope.where(id: bulk_delete_params[:entry_ids]).filter_map do |entry|
-      entry.destroy_unless_split_part_transferred!
-    rescue Entry::SplitPartTransferredError
-      kept << entry
-      nil
+    destroyed = Entry.transaction do
+      entries = entries_scope.where(id: bulk_delete_params[:entry_ids]).filter_map do |entry|
+        entry.destroy_unless_split_part_transferred!
+      rescue Entry::SplitPartTransferredError
+        kept << entry
+        nil
+      end
+      entries.map(&:account).uniq.sort_by(&:id).each { |account| account.sync_later(after_running: true) }
+      entries
     end
-    destroyed.map(&:account).uniq.each(&:sync_later)
 
     flash[:alert] = t(".part_transferred", count: kept.size) if kept.any?
     redirect_back_or_to transactions_url, notice: "#{destroyed.count} transaction#{destroyed.count == 1 ? "" : "s"} deleted"
