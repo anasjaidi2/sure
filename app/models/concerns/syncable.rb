@@ -51,10 +51,13 @@ module Syncable
   # NOTE: Uses `visible` scope (syncs < 5 min old) instead of `incomplete` to prevent
   # getting stuck on stale syncs after server/Sidekiq restarts. If a sync is older than
   # 5 minutes, we assume its job was lost and create a new sync.
-  def sync_later(parent_sync: nil, window_start_date: nil, window_end_date: nil)
+  # Use after_running for ledger writes a started job may already have read past.
+  def sync_later(parent_sync: nil, window_start_date: nil, window_end_date: nil, after_running: false)
     Sync.transaction do
       with_lock do
-        sync = self.syncs.visible.first
+        candidates = self.syncs.visible
+        candidates = candidates.where(status: :pending).lock if after_running
+        sync = candidates.first
 
         if sync
           Rails.logger.info("There is an existing recent sync, expanding window if needed (#{sync.id})")

@@ -44,7 +44,7 @@ class EntryTest < ActiveSupport::TestCase
     entry.lock_saved_attributes!
     entry.mark_user_modified!
 
-    entry.account.expects(:sync_later).with(window_start_date: original_date)
+    entry.account.expects(:sync_later).with(window_start_date: original_date, after_running: true)
     entry.sync_account_later
   end
 

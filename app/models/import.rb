@@ -191,7 +191,7 @@ class Import < ApplicationRecord
       # Outside the row-lock transaction: Rails doesn't defer enqueues to
       # after-commit by default, so enqueuing inside the lock could hand
       # Sidekiq a job before the status write is visible.
-      family.sync_later if needs_sync
+      family.sync_later(after_running: true) if needs_sync
     end
 
     def parse_csv_str(csv_str, col_sep: ",")
@@ -292,28 +292,30 @@ class Import < ApplicationRecord
     # committed (types without row dedup would double-apply), and must not
     # race a revert that owns the record. A failed import is deliberately NOT
     # blocked: its transaction rolled back, so a re-run is a safe retry.
-    if complete? || reverting? || revert_failed?
-      DebugLogEntry.capture(
-        category: "background_jobs",
-        level: "warn",
-        message: "Import publish skipped: job redelivered while record was #{status}",
-        source: self.class.name,
-        family: family,
-        metadata: { record_type: type, record_id: id, status: status }
-      )
-      return
+    with_publish_lock do
+      if complete? || reverting? || revert_failed?
+        DebugLogEntry.capture(
+          category: "background_jobs",
+          level: "warn",
+          message: "Import publish skipped: job redelivered while record was #{status}",
+          source: self.class.name,
+          family: family,
+          metadata: { record_type: type, record_id: id, status: status }
+        )
+        next
+      end
+
+      raise MaxRowCountExceededError if row_count_exceeded?
+
+      import!
+
+      family.sync_later(after_running: true)
+      EntryScheduledSyncJob.schedule_for_entries(entries)
+
+      update! status: :complete
     end
-
-    raise MaxRowCountExceededError if row_count_exceeded?
-
-    import!
-
-    family.sync_later
-    EntryScheduledSyncJob.schedule_for_entries(entries)
-
-    update! status: :complete
   rescue => error
-    update! status: :failed, error: error.message
+    with_lock { update! status: :failed, error: error.message unless complete? || reverting? || revert_failed? }
   end
 
   def revert_later
@@ -356,7 +358,7 @@ class Import < ApplicationRecord
       revert_derived_state!
     end
 
-    family.sync_later
+    family.sync_later(after_running: true)
 
     update! status: status_after_revert
   rescue => error
@@ -628,6 +630,10 @@ class Import < ApplicationRecord
   end
 
   private
+
+    def with_publish_lock
+      yield
+    end
     # Hook for import types that also maintain state outside their own rows and
     # entries -- PdfImport records statement reconciliation on entries it did
     # not create, and destroying its own entries does not unwind that. Runs

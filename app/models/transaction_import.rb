@@ -152,6 +152,12 @@ class TransactionImport < Import
   end
 
   private
+
+    # A CSV write and its balance-sync marker commit together. Other import
+    # types can preserve committed rows for their existing recovery workflow.
+    def with_publish_lock(&block)
+      with_lock(requires_new: true, &block)
+    end
     def sure_export_csv?(csv_str, separator)
       # A dropped file is read as binary bytes; read it as UTF-8 so a BOM or
       # non-ASCII characters elsewhere in the file cannot raise.

@@ -19,7 +19,7 @@ class Family::SyncerTest < ActiveSupport::TestCase
 
     Account.any_instance
            .expects(:sync_later)
-           .with(parent_sync: family_sync, window_start_date: nil, window_end_date: nil)
+           .with(parent_sync: family_sync, window_start_date: nil, window_end_date: nil, after_running: true)
            .times(manual_accounts_count)
 
     syncable_item_associations.each do |association|

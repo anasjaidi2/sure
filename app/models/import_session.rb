@@ -307,7 +307,7 @@ class ImportSession < ApplicationRecord
     end
 
     def enqueue_family_sync
-      family.sync_later
+      family.sync_later(after_running: true)
     rescue => error
       update!(error_details: sync_enqueue_error_details)
       Rails.logger.error(
