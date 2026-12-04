@@ -28,7 +28,7 @@
    ].compact.join(" ") %>
 
 <div class="form-field @container <%= options[:container_class] %>"
-     data-controller="money-field"
+     data-controller="<%= class_names("money-field", "currency-search": options[:currency_search_label]) %>"
      data-money-field-separator-value="<%= currency.separator %>"
      data-money-field-delimiter-value="<%= currency.delimiter %>"
      data-money-field-separator-currency-value="<%= currency.iso_code %>"
@@ -135,8 +135,13 @@
              # Preserve any existing action and append money-field handler
              existing_action = currency_data.delete("action")
              currency_data["action"] = ["change->money-field#handleCurrencyChange", existing_action].compact.join(" ") %>
+          <% currency_options = currency_picker_options_for_family(extra: currency.iso_code)
+             if options[:currency_search_label]
+               currency_options = property_currency_options(currency_options)
+               currency_data["currency-search-target"] = "select"
+             end %>
           <%= form.select currency_method,
-                        currency_picker_options_for_family(extra: currency.iso_code),
+                        currency_options,
                         { inline: true, selected: currency.iso_code },
                         {
                           class: "w-fit pr-5 disabled:text-subdued form-field__input",
@@ -146,6 +151,14 @@
         </div>
       <% end %>
     </div>
+
+    <% if options[:currency_search_label] && !options[:hide_currency] && !options[:disable_currency] %>
+      <%= tag.input type: "search",
+          class: "form-field__input text-sm",
+          placeholder: options[:currency_search_label],
+          aria: { label: options[:currency_search_label] },
+          data: { action: "input->currency-search#filter keydown.enter->currency-search#focusSelect:prevent" } %>
+    <% end %>
 
     <%# The decimal keypad (inputmode="decimal") iOS/Android show for this
         field has no +/-×÷ keys, so an expression can only be typed with a

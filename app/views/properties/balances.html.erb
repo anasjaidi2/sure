@@ -14,6 +14,7 @@
                 label: @account.draft? ? t("vehicles.form.purchase_price") : t(".market_value_label"),
                 label_tooltip: (t(".market_value_tooltip") unless @account.draft?),
                 value: (purchase_value.price if @account.draft? && !@submitted_balance),
+                currency_search_label: t(".currency_search", default: "Search by currency or country"),
                 placeholder: "0" %>
 
             <% if @account.draft? %>
