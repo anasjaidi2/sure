@@ -42,6 +42,7 @@ en:
       retry: Check again
       demo_notice: "Demo data. These fixed examples illustrate the result screen. Switching examples does not change your accounts."
       demo_cases: Demo result examples
+      demo_cash_evidence: "Demo calculation. Sure reads this account's daily balances and uses synthetic silver prices and eligibility evidence."
       version: "Version %{version}"
       basis: Eligible cash
       formula: "Formula: eligible cash × %{rate}"

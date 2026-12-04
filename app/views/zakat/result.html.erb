@@ -28,6 +28,9 @@
   <% elsif @review.account_ids %>
     <%= render DS::Alert.new(message: t("zakat.review.selected_scope")) %>
   <% end %>
+  <% if @demo_cash_evidence %>
+    <%= render DS::Alert.new(message: t("zakat.result.demo_cash_evidence")) %>
+  <% end %>
 
   <section class="space-y-3 rounded-xl border border-primary bg-container p-4">
     <%= render DS::Alert.new(message: t("zakat.result.states.#{status}"), live: :status) %>

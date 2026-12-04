@@ -113,6 +113,69 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
   end
 
+  test "calculates a labeled demo outcome using Sure balances and matching server evidence" do
+    sign_in @user
+    family = @user.family
+    family.update!(currency: "ILS")
+    account = family.accounts.create!(name: "Demo cash", currency: "ILS", balance: 32_000,
+      owner: @user, accountable: Depository.new)
+    start = Date.new(2025, 12, 14)
+    finish = Zakat::CivilHijri.anniversary(start)
+    travel_to(finish.noon)
+    Account::MarketDataImporter.any_instance.stubs(:import_all)
+    account.entries.create!(date: start, name: "Opening", amount: 28_000, currency: "ILS",
+      entryable: Valuation.new(kind: "opening_anchor"))
+    account.entries.create!(date: finish, name: "Closing", amount: 0, currency: "ILS", entryable: Transaction.new)
+    receipt = account.entries.create!(date: start + 30, name: "Duplicate receipt", amount: -4_000,
+      currency: "ILS", entryable: Transaction.new)
+    receipt.sync_account_later
+    SyncJob.perform_now(account.syncs.incomplete.sole)
+    evidence = { user_id: @user.id, family_id: family.id, assessment_date: finish.iso8601, currency: "ILS",
+      ownership_shares: { account.id => "1" }, hawl_started_on: start.iso8601, no_material_debt: true,
+      no_total_loss_during_hawl: true, silver_prices_per_gram: { start.iso8601 => "5", finish.iso8601 => "5" } }
+    request = { locale: "en", assessment_date: finish.iso8601, account_ids: [ account.id ] }
+
+    with_cash_evidence(evidence) do |file|
+      get result_zakat_url, params: request
+      assert_response :success
+      assert_select "[data-zakat-amount]", "800.00 ILS"
+      assert_includes response.body, "synthetic silver prices and eligibility evidence"
+      assert_includes response.body, "zakat-demo-silver"
+      assert_not_includes response.body, "Demo result examples"
+
+      travel 1.second
+      receipt.destroy!
+      receipt.sync_account_later
+      get result_zakat_url, params: request
+      assert_select "[data-zakat-amount]", count: 0
+      assert_includes response.body, "Sure is updating balances"
+
+      SyncJob.perform_now(account.syncs.incomplete.sole)
+      get result_zakat_url, params: request
+      assert_select "[data-zakat-amount]", "700.00 ILS"
+
+      evidence[:silver_prices_per_gram].delete(finish.iso8601)
+      File.write(file.path, evidence.to_json)
+      get result_zakat_url, params: request
+      assert_select "[data-zakat-amount]", count: 0
+      assert_includes response.body, I18n.t("zakat.result.reasons.missing_silver_price", locale: :en)
+
+      evidence[:silver_prices_per_gram][finish.iso8601] = "5"
+      File.write(file.path, evidence.to_json)
+      get result_zakat_url, params: request.except(:account_ids)
+      assert_select "[data-zakat-amount]", count: 0
+      assert_not_includes response.body, "zakat-demo-silver"
+
+      viewer = users(:family_member)
+      enable_preview(viewer)
+      account.account_shares.find_or_initialize_by(user: viewer).update!(permission: "read_only")
+      sign_in viewer
+      get result_zakat_url, params: request
+      assert_response :not_found
+      assert_not_includes response.body, "zakat-demo-silver"
+    end
+  end
+
   test "rejects account IDs outside the viewer's scope on both routes" do
     viewer = users(:empty)
     enable_preview(viewer)
@@ -268,6 +331,19 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+    def with_cash_evidence(evidence)
+      key = "ZAKAT_DEMO_EVIDENCE_FILE"
+      previous = ENV[key]
+      Tempfile.create("zakat-cash-evidence") do |file|
+        File.write(file.path, evidence.to_json)
+        ENV[key] = file.path
+        yield file
+      end
+    ensure
+      ENV[key] = previous
+    end
+
     def enable_preview(user)
       user.update!(preferences: (user.preferences || {}).merge("preview_features_enabled" => true))
     end
