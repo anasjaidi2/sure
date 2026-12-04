@@ -90,6 +90,9 @@
         <bdi dir="ltr"><%= comparison.fetch(:delta_amount) %> <%= currency %></bdi>
       </p>
     <% end %>
+    <%= render DS::Link.new(text: t("zakat.result.why_changed"),
+          href: explanation_zakat_path(@review_params.merge(demo_case: ("calculated_after_correction" if @demo)).compact),
+          variant: "secondary") %>
   <% end %>
 
   <% if @result.fetch(:items).any? %>
