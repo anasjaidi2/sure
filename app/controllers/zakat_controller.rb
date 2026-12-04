@@ -76,8 +76,16 @@ class ZakatController < ApplicationController
       @review.items if @review.account_ids
       request = { policy_id: @review.policy_id, assessment_date: @review.date.iso8601,
         time_zone: @review.time_zone, base_currency: @review.currency, account_ids: @review.account_ids }.compact
-      assessment_id = Digest::SHA256.hexdigest([ Current.user.id, Current.family.id, request ].to_json)
-      assessment = Zakat::SureAssessment.new(request:, assessment_id:, verified_shares: {}, silver_prices: {},
+      evidence = Zakat::CashEvidence.for_demo(user: Current.user, family: Current.family, request:) if @demo_available
+      @demo_cash_evidence = evidence.present?
+      identity = [ Current.user.id, Current.family.id, request ]
+      if evidence
+        identity << "demo_cash_evidence"
+        request = request.merge(attestation: evidence.attestation)
+      end
+      assessment_id = Digest::SHA256.hexdigest(identity.to_json)
+      assessment = Zakat::SureAssessment.new(request:, assessment_id:, verified_shares: evidence&.verified_shares || {},
+        silver_prices: evidence&.silver_prices || {}, demo_cash_evidence: @demo_cash_evidence,
         precision: Money::Currency.new(@review.currency).default_precision, eligible_owner: !Current.user.guest?,
         total_loss_status: :unknown)
       publish ? assessment.publish : assessment.call
