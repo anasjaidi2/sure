@@ -1,0 +1,43 @@
+<% title t("zakat.navigation") %>
+<div class="mx-auto max-w-2xl space-y-6 pb-6" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+  <header class="space-y-2">
+    <div class="flex flex-wrap items-center gap-2">
+      <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.navigation") %></h1>
+      <%= render DS::Pill.new(label: t("zakat.preview"), size: :md) %>
+    </div>
+    <p class="text-sm text-secondary"><%= t("zakat.setup.description") %></p>
+  </header>
+
+  <% if @demo %>
+    <%= render DS::Alert.new(message: t("zakat.demo.notice")) %>
+  <% end %>
+
+  <% if @setup_error %>
+    <%= render DS::Alert.new(message: @setup_error, variant: :error, live: :alert) %>
+  <% end %>
+
+  <section class="space-y-4 rounded-xl border border-primary bg-container p-4 sm:p-6" aria-labelledby="zakat-setup-title">
+    <h2 id="zakat-setup-title" class="text-lg font-semibold text-primary"><%= t("zakat.setup.title") %></h2>
+    <%= styled_form_with url: review_zakat_path, method: :get, class: "space-y-4" do |form| %>
+      <%= hidden_field_tag :locale, @review_params[:locale] if @review_params[:locale] %>
+      <%= hidden_field_tag :demo, "1" if @demo && !@setup_error %>
+      <% Array(@review.account_ids).each do |id| %>
+        <%= hidden_field_tag "account_ids[]", id, id: nil %>
+      <% end %>
+      <%= form.select :policy_id, [ [ t("zakat.policy"), @review.policy_id ] ],
+            { selected: @review.policy_id, label: t("zakat.setup.policy"), help_text: t("zakat.setup.policy_hint") }, required: true %>
+      <%= form.date_field :assessment_date, value: @review.date.iso8601, label: t("zakat.setup.date"), help_text: t("zakat.setup.date_hint"), required: true %>
+      <dl class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+        <div><dt class="text-secondary"><%= t("zakat.setup.currency") %></dt><dd class="font-medium text-primary"><bdi dir="ltr"><%= @review.currency %></bdi></dd></div>
+        <div><dt class="text-secondary"><%= t("zakat.setup.time_zone") %></dt><dd class="font-medium text-primary"><bdi><%= @review.time_zone %></bdi></dd></div>
+      </dl>
+      <%= render DS::Button.new(text: t("zakat.setup.review"), type: "submit", full_width: true) %>
+    <% end %>
+  </section>
+
+  <% if @demo %>
+    <%= render DS::Link.new(text: t("zakat.demo.exit"), href: zakat_path(locale: @review_params[:locale]), variant: "secondary") %>
+  <% elsif @demo_available %>
+    <%= render DS::Link.new(text: t("zakat.demo.open"), href: zakat_path(demo: "1", locale: @review_params[:locale]), variant: "secondary") %>
+  <% end %>
+</div>

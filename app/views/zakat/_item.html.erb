@@ -1,0 +1,30 @@
+<%# locals: (item:) %>
+<fieldset class="min-w-0 space-y-4 rounded-xl border border-primary bg-container p-4">
+  <legend class="max-w-full break-words px-1 font-medium text-primary"><bdi><%= item.label %></bdi></legend>
+
+  <% if item.amount %>
+    <p class="font-semibold text-primary privacy-sensitive"><bdi><%= format_money(Money.new(item.amount, item.currency)) %></bdi></p>
+    <p class="text-sm text-secondary">
+      <%= t(@demo ? "zakat.demo.source" : "zakat.review.source") %>
+      <span aria-hidden="true">·</span>
+      <time datetime="<%= item.balance_date.iso8601 %>" dir="ltr"><%= format_date(item.balance_date, :long) %></time>
+    </p>
+  <% elsif !item.property %>
+    <p class="text-sm text-secondary"><%= t("zakat.review.missing_balance") %></p>
+  <% end %>
+
+  <% if item.editable %>
+    <%= fields_for "asset_reviews[#{item.id}]", nil, builder: StyledFormBuilder do |fields| %>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <% if item.property %>
+          <%= fields.select :purpose, Zakat::AssessmentReview::PROPERTY_PURPOSES.map { |purpose| [ t("zakat.purposes.#{purpose}"), purpose ] },
+                { include_blank: t("zakat.review.not_provided"), selected: item.purpose, label: t("zakat.review.purpose") } %>
+        <% end %>
+        <%= fields.number_field :ownership_percent, value: item.share_percent, min: 0, max: 100, step: "any", inputmode: "decimal",
+              label: t("zakat.review.share"), class: "form-field__input privacy-sensitive privacy-sensitive-interactive" %>
+      </div>
+    <% end %>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t("zakat.review.read_only") %></p>
+  <% end %>
+</fieldset>
