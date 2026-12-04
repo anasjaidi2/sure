@@ -1,3 +1,4 @@
+require "json"
 require "minitest/autorun"
 
 %w[civil_hijri cash_assessment dated_exchange assessment_v1].each do |name|
@@ -28,6 +29,17 @@ class ZakatAssessmentV1Test < Minitest::Test
     assert_equal "fixture-fx", initial[:exchange_rates].last[:source_id]
     @accounts["ils"] = account("ILS", 24_000)
     assert_equal "700.00", evaluate[:display_amount]
+  end
+
+  def test_result_matches_the_published_contract_shape_and_sample_amount
+    fixture = File.expand_path("../../../docs/zakat/examples/assessment-v1.json", __dir__)
+    expected = JSON.parse(File.read(fixture)).fetch("cases").fetch("calculated")
+    actual = JSON.parse(JSON.generate(evaluate))
+
+    assert_equal expected.keys.sort, actual.keys.sort
+    assert_equal expected.values_at("contract_version", "assessment_status", "display_amount"),
+      actual.values_at("contract_version", "assessment_status", "display_amount")
+    assert_equal expected.fetch("hawl"), actual.fetch("hawl")
   end
 
   def test_currency_gap_is_incomplete_even_with_continuity_attestation
