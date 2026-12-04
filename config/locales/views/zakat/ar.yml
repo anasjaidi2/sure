@@ -21,6 +21,12 @@ ar:
       selected_scope: هذه المراجعة تشمل الحسابات المحددة فقط.
       source: الرصيد اليومي في Sure
       missing_balance: لا يوجد رصيد مسجّل لهذا الحساب في التاريخ المحدد.
+      manual_balance: "أدخل رصيد الإقفال لهذا التاريخ (%{currency})"
+      historical_evidence:
+        statement: "رصيد الإقفال من الكشف للمراجعة"
+        manual: "رصيد إقفال معدّل يدويًا للمراجعة"
+        attestation: "رصيد الإقفال الذي أدخله المستخدم للمراجعة"
+        conflict: "أرصدة الإقفال المقدمة لهذا التاريخ متعارضة."
       empty_title: لا توجد أموال للمراجعة
       empty_description: تعرض النسخة التجريبية الحسابات النقدية والعقارات التي يمكنك الوصول إليها.
       purpose: غرض العقار
@@ -84,6 +90,7 @@ ar:
         ownership_share_missing: حصة الملكية غير موثّقة.
         property_purpose_ambiguous: تحقّق من غرض العقار قبل إدراجه في التقييم.
         missing_start_date: أضف تاريخ بداية الحول.
+        transfer_reconciliation_required: راجع التحويل الذي سُجّل طرفاه في تاريخين مختلفين قبل احتساب المبلغ.
         hawl_evidence_missing: سجل الأرصدة أو دليل استمرار الحول ناقص.
         missing_endpoint_balance: رصيد مطلوب في بداية الحول أو نهايته غير متاح.
         missing_silver_price: سعر الفضة الخالصة المؤرّخ غير متاح.

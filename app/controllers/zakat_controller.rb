@@ -108,7 +108,7 @@ class ZakatController < ApplicationController
 
       details.each_pair.to_h do |id, fields|
         raise Zakat::AssessmentReview::InvalidDetails unless fields.is_a?(ActionController::Parameters)
-        keys = %i[purpose ownership_percent acquired_on acquisition purpose_since]
+        keys = %i[purpose ownership_percent acquired_on acquisition purpose_since closing_balance]
         unless keys.all? { |key| fields[key].nil? || fields[key].is_a?(String) }
           raise Zakat::AssessmentReview::InvalidDetails
         end
