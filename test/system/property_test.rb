@@ -84,6 +84,13 @@ class PropertiesEditTest < ApplicationSystemTestCase
 
       # Step 2: Enter balance information
       assert_text "Value"
+      fill_in "Search by currency or country", with: "Japan"
+      assert_select "account_currency", options: %w[USD JPY], selected: "USD"
+      select "JPY", from: "account_currency"
+      fill_in "Search by currency or country", with: "British pound"
+      assert_select "account_currency", options: %w[GBP JPY], selected: "JPY"
+      fill_in "Search by currency or country", with: ""
+      select "USD", from: "account_currency"
       fill_in "account[balance]", with: 500000
       click_button "Next"
 
