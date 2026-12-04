@@ -69,7 +69,8 @@ module Zakat
           raise ArgumentError, "Account selection unavailable"
         end
 
-        Sync.latest_by_syncable(accounts).map do |key, sync|
+        # Imports queue a family sync before it fans out to account syncs.
+        Sync.latest_by_syncable([ Current.family, *accounts ]).map do |key, sync|
           [ key, sync&.id, sync&.status, sync&.updated_at ]
         end
       end

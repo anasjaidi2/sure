@@ -46,6 +46,18 @@ class ZakatSureAssessmentTest < ActiveSupport::TestCase
     assert_equal "800.00", assess[:display_amount]
   end
 
+  test "hides amounts after an import queues the family sync before account fan-out" do
+    import = imports(:transaction)
+    import.stubs(:import!)
+    ImportJob.perform_now(import)
+
+    assert import.reload.complete?
+    assert @account.family.syncs.ordered.first.pending?
+    result = assess
+    assert_equal :updating, result[:processing_state]
+    assert_nil result[:display_amount]
+  end
+
   test "rejects a requested account from another family" do
     @request[:account_ids] = [ accounts(:other_asset).id ]
     other_session = users(:josh).sessions.create!
