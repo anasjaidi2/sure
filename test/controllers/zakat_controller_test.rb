@@ -61,6 +61,58 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Sure daily balance"
   end
 
+  test "links the Arabic review to an explicit result example and preserves the assessment context" do
+    sign_in @user
+    context = { locale: "ar", assessment_date: @date, policy_id: @policy, demo: "1" }
+
+    get review_zakat_url, params: context
+    assert_select "a[href=?]", result_zakat_path(context)
+
+    get result_zakat_url, params: context
+    assert_response :success
+    assert_select "[dir=rtl][lang=ar] h1", "نتيجة الزكاة"
+    assert_select "[data-zakat-amount]", "800.00 ILS"
+    assert_select "a[href=?]", review_zakat_path(context)
+    assert_includes response.body, "أمثلة توضيحية ثابتة"
+  end
+
+  test "result examples distinguish a confirmed zero from withheld totals" do
+    sign_in @user
+    context = { locale: "en", assessment_date: @date, demo: "1" }
+
+    get result_zakat_url, params: context.merge(demo_case: "calculated_after_correction")
+    assert_select "[data-zakat-amount]", "700.00 ILS"
+
+    get result_zakat_url, params: context.merge(demo_case: "not_due")
+    assert_select "[data-zakat-amount]", "0.00 ILS"
+
+    get result_zakat_url, params: context.merge(demo_case: "missing_exchange_rate")
+    assert_select "[data-zakat-amount]", count: 0
+    assert_includes response.body, "A dated exchange rate is missing"
+
+    get result_zakat_url, params: context.merge(demo_case: "needs_debt_review")
+    assert_select "[data-zakat-amount]", count: 0
+    assert_includes response.body, "Confirm whether a debt affects the assessment"
+
+    get result_zakat_url, params: context.merge(demo_case: "updating")
+    assert_select "[data-zakat-amount]", count: 0
+    assert_select "[role=status]", text: /Sure is updating balances/
+  end
+
+  test "the Sure result with missing evidence does not borrow the demo total" do
+    sign_in @user
+    account = accounts(:depository)
+
+    get result_zakat_url, params: { locale: "en", assessment_date: @date, account_ids: [ account.id ],
+      demo_case: "calculated", attestation: { no_material_debt: "true" }, silver_prices: "5", display_amount: "800.00" }
+
+    assert_response :success
+    assert_select "[data-zakat-amount]", count: 0
+    assert_includes response.body, "A confirmed result requires verified ownership shares"
+    assert_not_includes response.body, "Demo result examples"
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+  end
+
   test "rejects account IDs outside the viewer's scope on both routes" do
     viewer = users(:empty)
     enable_preview(viewer)
@@ -68,6 +120,10 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     other_account = accounts(:depository)
 
     get review_zakat_url, params: { account_ids: [ other_account.id ] }
+    assert_response :not_found
+    assert_not_includes response.body, other_account.name
+
+    get result_zakat_url, params: { account_ids: [ other_account.id ] }
     assert_response :not_found
     assert_not_includes response.body, other_account.name
 

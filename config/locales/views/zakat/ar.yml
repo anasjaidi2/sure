@@ -29,6 +29,66 @@ ar:
       read_only: صلاحيتك لهذا الأصل في هذه المراجعة هي العرض فقط.
       confirm: أكّد بيانات المراجعة
       confirmed: تأكدت بيانات المراجعة لهذه الشاشة فقط.
+    result:
+      title: نتيجة الزكاة
+      open: اعرض نتيجة الزكاة
+      back: رجوع إلى مراجعة الأموال
+      retry: تحقق مرة أخرى
+      demo_notice: أمثلة توضيحية ثابتة لشاشة النتيجة. التنقّل بينها لا يغيّر حساباتك.
+      demo_cases: أمثلة نتيجة الزكاة
+      version: "الإصدار %{version}"
+      basis: وعاء النقد المؤهل
+      formula: "الصيغة: النقد المؤهل × %{rate}"
+      hawl_start: بداية الحول
+      hawl_anniversary: تاريخ اكتمال الحول
+      source: "المصدر: %{source}"
+      items: تفاصيل الأصول
+      exchange_rates: أسعار الصرف المستخدمة
+      policy_source: اقرأ سياسة زكاة النقد ومصادرها
+      evidence: يتطلب المبلغ المؤكد إثبات حصص الملكية وأسعار فضة مؤرخة وأدلة الحول والديون. التفاصيل المدخلة أثناء مراجعة الأموال تخص شاشة المراجعة.
+      nisab:
+        start: نصاب الفضة في البداية
+        end: نصاب الفضة في النهاية
+      examples:
+        calculated: المثال قبل التصحيح
+        calculated_after_correction: المثال بعد التصحيح
+        not_due: صفر مؤكد
+        missing_exchange_rate: سعر صرف مفقود
+        needs_debt_review: مراجعة الديون
+        updating: قيد التحديث
+      states:
+        calculated: تم حساب الزكاة وفق السياسة المختارة.
+        not_due: لا زكاة مستحقة وفق السياسة المختارة.
+        incomplete: يلزم توفير الأدلة الناقصة لحساب الإجمالي.
+        needs_review: راجع الأدلة قبل حساب الإجمالي.
+        out_of_scope: هذا التقييم خارج نطاق الدعم.
+        estimate: تقدير الزكاة بالبيانات المتاحة.
+        calculating: جارٍ حساب النتيجة.
+        updating: جارٍ تحديث الأرصدة في Sure. تحقق مجددًا بعد اكتمال المزامنة.
+        failed: تعذّرت مزامنة الأرصدة. راجع الحسابات المتأثرة وحاول مرة أخرى.
+      reasons:
+        review: راجع هذا البند أو بياناته الداعمة.
+        cash_eligible: أُدرج ضمن النقد المؤهل.
+        cash_balance_missing: لا يتوفر رصيد نقدي ختامي موثّق في هذا التاريخ.
+        personal_residence_exempt: المسكن الشخصي مستثنى.
+        rental_principal_exempt: قيمة عين العقار المؤجّر مستثناة.
+        rent_represented_in_cash: الأجرة المسجّلة ضمن النقد المؤهل محتسبة فيه.
+        debt_scope_review: تحقق مما إذا كان هناك دين يؤثر في التقييم.
+        owner_not_confirmed: تحقّق من المالك المؤهل.
+        ownership_share_missing: حصة الملكية غير موثّقة.
+        property_purpose_ambiguous: تحقّق من غرض العقار قبل إدراجه في التقييم.
+        missing_start_date: أضف تاريخ بداية الحول.
+        hawl_evidence_missing: سجل الأرصدة أو دليل استمرار الحول ناقص.
+        missing_endpoint_balance: رصيد مطلوب في بداية الحول أو نهايته غير متاح.
+        missing_silver_price: سعر الفضة الخالصة المؤرّخ غير متاح.
+        fx_rate_missing: سعر الصرف المؤرّخ غير متاح.
+        hawl_not_complete: الحول لم يكتمل.
+        below_nisab: النقد المؤهل أقل من النصاب.
+        duplicate_entry_removed: أُزيل قيد مكرر من المثال.
+        unconfirmed_anniversary: تاريخ اكتمال الحول يحتاج تأكيدًا.
+        unproven_starting_nisab: رصيد البداية لم يثبت بلوغ النصاب.
+        invalid_daily_total: راجع إجمالي الرصيد النقدي اليومي.
+        wealth_depleted: تحقّق من بدء حول جديد بعد زوال النقد المؤهل.
     purposes:
       personal_residence: سكن شخصي
       rental: تأجير

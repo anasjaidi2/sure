@@ -1,7 +1,7 @@
 require "application_system_test_case"
 
 class ZakatReviewTest < ApplicationSystemTestCase
-  test "reviews sample assets and returns to setup on a narrow Arabic screen" do
+  test "reviews sample assets and views their result on a narrow Arabic screen" do
     user = users(:family_admin)
     user.update!(locale: "ar", preferences: (user.preferences || {}).merge("preview_features_enabled" => true))
     sign_in user
@@ -19,6 +19,16 @@ class ZakatReviewTest < ApplicationSystemTestCase
     assert_text "تأكدت بيانات المراجعة لهذه الشاشة فقط."
     assert_selector "select option:checked", text: "تأجير", visible: :all
 
+    click_link "اعرض نتيجة الزكاة"
+    assert_selector "[dir=rtl] h1", text: "نتيجة الزكاة"
+    assert_selector "[data-zakat-amount]", text: "800.00 ILS"
+    click_link "المثال بعد التصحيح"
+    assert_selector "[data-zakat-amount]", text: "700.00 ILS"
+    click_link "قيد التحديث"
+    assert_text "جارٍ تحديث الأرصدة في Sure"
+    assert_no_selector "[data-zakat-amount]"
+
+    click_link "رجوع إلى مراجعة الأموال"
     click_link "رجوع إلى إعداد التقييم"
     assert_field "تاريخ التقييم", with: "2026-12-04"
     assert_field "سياسة الزكاة", with: Zakat::AssessmentReview::POLICY_ID
