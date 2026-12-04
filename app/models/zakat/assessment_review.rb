@@ -84,7 +84,8 @@ class Zakat::AssessmentReview
 
       @example.fetch("items").map do |item|
         Item.new(id: item.fetch("id"), label: item.fetch("label"), property: item.fetch("kind") == "property",
-          amount: item["original_amount"], currency: item["original_currency"], balance_date: item["balance_date"] && Date.iso8601(item["balance_date"]),
+          amount: item["original_amount"] && BigDecimal(item["original_amount"]), currency: item["original_currency"],
+          balance_date: item["balance_date"] && Date.iso8601(item["balance_date"]),
           editable: !@user.guest?, purpose: ("personal_residence" if item.fetch("reason_codes").include?("personal_residence_exempt")),
           ownership_share: item["ownership_share"] && BigDecimal(item["ownership_share"]))
       end
