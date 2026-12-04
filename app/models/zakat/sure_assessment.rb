@@ -1,8 +1,8 @@
 require "digest"
 
 module Zakat
-  # Reads current Sure data on demand, without writing or publishing a cached
-  # result. Silver prices and ownership evidence come from trusted server code.
+  # Reads live Sure data and records finalized totals for same-scope comparison.
+  # Silver prices and ownership evidence come from trusted server code.
   class SureAssessment
     def initialize(request:, assessment_id:, verified_shares:, silver_prices:,
                    precision:, eligible_owner:, total_loss_status:, property_evidence: {})
@@ -21,40 +21,46 @@ module Zakat
       raise ArgumentError, "Assessment unavailable" unless Current.user && Current.family
       raise ArgumentError, "Unsupported zakat policy" unless @request.fetch(:policy_id) == CashAssessment::POLICY
 
-      date = Date.iso8601(@request.fetch(:assessment_date))
-      start_date = @request.dig(:attestation, :hawl_started_on)
-      from = start_date ? [ Date.iso8601(start_date), date ].min : date
-      selected_ids = @request[:account_ids]
-      properties = properties_for(selected_ids)
-      before = sync_signature(selected_ids, properties)
-      state = processing_state(before)
-      return assessment({}, {}, nil).pending(state) if state
-
-      accounts = CashSnapshot.new(from:, as_of: date, verified_shares: @verified_shares).call.to_h do |history|
-        [ history.account_id, { label: history.label, currency: history.currency,
-          ownership_share: history.ownership_share, balances: history.source_rows } ]
-      end
-      if selected_ids
-        raise ArgumentError, "Account selection unavailable" unless (selected_ids - accounts.keys - properties.keys).empty?
-
-        accounts = accounts.slice(*selected_ids)
-      end
-
-      rates = exchange_rates(accounts, from..date)
-      revision = Digest::SHA256.hexdigest([
-        Current.user.id, Current.family.id, @request, before, accounts, rates, @silver_prices, @total_loss_status,
-        properties
-      ].map(&:inspect).join("\n"))
-      snapshot = { revision:, captured_at: Time.current.utc.iso8601, source: "sure" }
-      result = assessment(accounts, rates, snapshot, properties:).call
-      after = sync_signature(selected_ids, properties_for(selected_ids))
-
-      return assessment({}, {}, nil).pending(:updating) unless before == after
-
-      result
+      user = Current.user
+      family = Current.family
+      user.with_lock { evaluate(user, family) }
     end
 
     private
+
+      def evaluate(user, family)
+        date = Date.iso8601(@request.fetch(:assessment_date))
+        start_date = @request.dig(:attestation, :hawl_started_on)
+        from = start_date ? [ Date.iso8601(start_date), date ].min : date
+        selected_ids = @request[:account_ids]
+        properties = properties_for(selected_ids)
+        before = sync_signature(selected_ids, properties)
+        state = processing_state(before)
+        return assessment({}, {}, nil).pending(state) if state
+
+        accounts = CashSnapshot.new(from:, as_of: date, verified_shares: @verified_shares).call.to_h do |history|
+          [ history.account_id, { label: history.label, currency: history.currency,
+            ownership_share: history.ownership_share, balances: history.source_rows } ]
+        end
+        if selected_ids
+          raise ArgumentError, "Account selection unavailable" unless (selected_ids - accounts.keys - properties.keys).empty?
+
+          accounts = accounts.slice(*selected_ids)
+        end
+
+        rates = exchange_rates(accounts, from..date)
+        revision = Digest::SHA256.hexdigest([
+          Current.user.id, Current.family.id, @request, before, accounts, rates, @silver_prices, @total_loss_status,
+          properties
+        ].map(&:inspect).join("\n"))
+        snapshot = { revision:, captured_at: Time.current.utc.iso8601, source: "sure" }
+        result = assessment(accounts, rates, snapshot, properties:).call
+        after = sync_signature(selected_ids, properties_for(selected_ids))
+
+        return assessment({}, {}, nil).pending(:updating) unless before == after
+
+        result.merge(comparison: AssessmentRevision.comparison_for(user:, family:, result:))
+      end
 
       def assessment(accounts, rates, snapshot, properties: {})
         AssessmentV1.new(request: @request, assessment_id: @assessment_id, accounts:, rates:, snapshot:,

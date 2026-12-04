@@ -8,7 +8,9 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
       assert_equal :updating, assess.call[:processing_state]
       SyncJob.perform_now(sync)
       assert sync.reload.completed?
-      assert_equal "800.00", assess.call[:display_amount]
+      initial = assess.call
+      assert_equal "800.00", initial[:display_amount]
+      assert_nil initial[:comparison]
 
       travel 1.second
       income.destroy!
@@ -17,7 +19,15 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
       deletion = account.syncs.incomplete.sole
       SyncJob.perform_now(deletion)
       assert deletion.reload.completed?
-      assert_equal "700.00", assess.call[:display_amount]
+      assert_difference "Zakat::AssessmentRevision.count", 1 do
+        corrected = assess.call
+        assert_equal "700.00", corrected[:display_amount]
+        assert_equal initial.dig(:snapshot, :revision), corrected.dig(:comparison, :previous_revision)
+        assert_equal BigDecimal("-100"), BigDecimal(corrected.dig(:comparison, :delta_amount))
+        assert_no_difference "Zakat::AssessmentRevision.count" do
+          assert_equal corrected[:comparison], assess.call[:comparison]
+        end
+      end
     end
   end
 
