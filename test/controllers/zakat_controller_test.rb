@@ -36,6 +36,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get review_zakat_url, params: { locale: "ar", assessment_date: @date, policy_id: @policy, demo: "1" }
     assert_response :success
     assert_select "[dir=rtl][lang=ar] h1", "مراجعة الأموال"
+    assert_select "time[datetime=?][dir=ltr]", @date, minimum: 3
     assert_select "legend", "الحساب الجاري"
     assert_select "legend", "المسكن"
     assert_select "a[href=?]", zakat_path(assessment_date: @date, policy_id: @policy, locale: :ar, demo: "1")

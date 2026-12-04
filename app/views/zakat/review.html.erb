@@ -3,7 +3,11 @@
   <header class="space-y-2">
     <%= render DS::Link.new(text: t("zakat.review.back"), href: zakat_path(@review_params), variant: "secondary") %>
     <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.review.title") %></h1>
-    <p class="text-sm text-secondary"><%= t("zakat.review.context", date: format_date(@review.date, :long), policy: t("zakat.policy")) %></p>
+    <p class="text-sm text-secondary">
+      <time datetime="<%= @review.date.iso8601 %>" dir="ltr"><%= format_date(@review.date, :long) %></time>
+      <span aria-hidden="true">·</span>
+      <%= t("zakat.policy") %>
+    </p>
   </header>
 
   <% if @demo %>
@@ -22,7 +26,7 @@
 
     <% if @review.items.empty? %>
       <%= render DS::EmptyState.new(icon: "wallet", title: t("zakat.review.empty_title"),
-            description: @demo ? t("zakat.demo.empty", date: format_date(@review.example_date, :long)) : t("zakat.review.empty_description")) %>
+            description: @demo ? t("zakat.demo.empty_html", date: tag.bdi(format_date(@review.example_date, :long), dir: "ltr")) : t("zakat.review.empty_description")) %>
     <% else %>
       <p class="text-sm text-secondary"><%= t("zakat.review.instructions") %></p>
       <%= styled_form_with url: confirm_review_zakat_path(@review_params), method: :post, class: "space-y-4" do %>

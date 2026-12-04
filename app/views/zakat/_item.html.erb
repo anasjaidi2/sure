@@ -5,7 +5,9 @@
   <% if item.amount %>
     <p class="font-semibold text-primary privacy-sensitive"><bdi><%= format_money(Money.new(item.amount, item.currency)) %></bdi></p>
     <p class="text-sm text-secondary">
-      <%= t("zakat.review.balance_source", source: t(@demo ? "zakat.demo.source" : "zakat.review.source"), date: format_date(item.balance_date, :long)) %>
+      <%= t(@demo ? "zakat.demo.source" : "zakat.review.source") %>
+      <span aria-hidden="true">·</span>
+      <time datetime="<%= item.balance_date.iso8601 %>" dir="ltr"><%= format_date(item.balance_date, :long) %></time>
     </p>
   <% elsif !item.property %>
     <p class="text-sm text-secondary"><%= t("zakat.review.missing_balance") %></p>

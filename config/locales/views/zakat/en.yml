@@ -17,10 +17,8 @@ en:
     review:
       back: Back to assessment setup
       title: Review assets
-      context: "%{date} · %{policy}"
       instructions: Enter any missing property purpose or ownership share for this review.
       selected_scope: This review covers the selected accounts only.
-      balance_source: "%{source} · %{date}"
       source: Sure daily balance
       missing_balance: No balance is recorded for this account on the selected date.
       empty_title: No assets to review
@@ -42,7 +40,7 @@ en:
       exit: Return to your accounts
       notice: Demo data. These example assets and balances are separate from your accounts.
       source: Sample assessment
-      empty: "Sample balances are available for %{date}."
+      empty_html: "Sample balances are available for %{date}."
     errors:
       invalid_policy: Select an available Zakat policy.
       invalid_date: Enter a valid assessment date.
