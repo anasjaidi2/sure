@@ -10,7 +10,7 @@ ar:
       title: ليش تغيّرت زكاتي؟
       back: رجوع إلى نتيجة الزكاة
       delta: الفرق
-      reference: القاعدة الموثقة: %{reference}
+      reference: "القاعدة الموثقة: %{reference}"
     navigation: زكاتي
     preview: تجريبي
     policy: النقد وفق المذهب الحنفي · نصاب الفضة

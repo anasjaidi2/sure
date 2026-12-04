@@ -10,7 +10,7 @@ en:
       title: Why did your Zakat change?
       back: Back to the Zakat result
       delta: Change
-      reference: Documented rule: %{reference}
+      reference: "Documented rule: %{reference}"
     navigation: Zakat
     preview: Preview
     policy: Hanafi cash · silver nisab
