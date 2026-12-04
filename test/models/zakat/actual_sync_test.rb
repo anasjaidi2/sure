@@ -119,10 +119,10 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
     end
   end
 
-  test "redelivering an import job preserves one receipt and one zakat effect" do
+  test "redelivering or re-uploading a statement preserves one receipt and one zakat effect" do
     with_cash_history do |account, from, assess|
       import = account.family.imports.create!(type: "TransactionImport", account:,
-        raw_file_str: "date,amount,name\n#{from + 20},-4000,Imported receipt\n",
+        raw_file_str: "date,amount,name,statement_source,statement_row_id\n#{from + 20},-4000,Imported receipt,bank,A\n",
         date_col_label: "date", amount_col_label: "amount", name_col_label: "name",
         date_format: "%Y-%m-%d", amount_type_strategy: "signed_amount", signage_convention: "inflows_negative")
       import.generate_rows_from_csv
@@ -138,6 +138,21 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
       family_sync.children.each { |sync| SyncJob.perform_now(sync) }
 
       assert family_sync.reload.completed?
+      assert_equal "800.00", assess.call[:display_amount]
+
+      travel 1.second
+      reupload = import.dup
+      reupload.update!(status: :pending)
+      reupload.generate_rows_from_csv
+      assert_no_difference -> { account.entries.count } do
+        ImportJob.perform_now(reupload)
+      end
+      assert reupload.reload.complete?
+      assert_equal :updating, assess.call[:processing_state]
+      retry_sync = account.family.syncs.incomplete.sole
+      SyncJob.perform_now(retry_sync)
+      retry_sync.children.each { |sync| SyncJob.perform_now(sync) }
+      assert retry_sync.reload.completed?
       assert_equal "800.00", assess.call[:display_amount]
     end
   end

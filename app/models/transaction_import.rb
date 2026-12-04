@@ -1,3 +1,5 @@
+require "digest"
+
 class TransactionImport < Import
   SURE_EXPORT_SETTINGS = {
     amount_type_strategy: "signed_amount",
@@ -20,6 +22,8 @@ class TransactionImport < Import
       new_transactions = []
       updated_entries = []
       claimed_entry_ids = Set.new # Track entries we've already claimed in this import
+      source_rows = csv_rows if raw_file_str.present?
+      identified_rows = {}
 
       rows.each_with_index do |row, index|
         mapped_account = if account
@@ -43,6 +47,24 @@ class TransactionImport < Import
 
         # Use account's currency when no currency column was mapped in CSV, with family currency as fallback
         effective_currency = currency_col_label.present? ? row.currency : (mapped_account.currency.presence || family.currency)
+        source_row = source_rows[row.source_row_number - 1] if source_rows && row.source_row_number&.positive?
+        identity = statement_row_identity(source_row)
+        if identity
+          ledger_values = [ row.date_iso, row.signed_amount, effective_currency ]
+          key = [ mapped_account.id, identity ]
+          previous = identified_rows[key]
+          if previous
+            verify_statement_row!(previous, ledger_values, index + 1)
+            next
+          end
+          identified_rows[key] = ledger_values
+
+          existing = mapped_account.entries.find_by(idempotency_key: identity)
+          if existing
+            verify_statement_row!([ existing.date.iso8601, existing.amount, existing.currency ], ledger_values, index + 1)
+            next
+          end
+        end
 
         # Check for duplicate transactions using the adapter's deduplication logic
         # Pass claimed_entry_ids to exclude entries we've already matched in this import
@@ -54,7 +76,7 @@ class TransactionImport < Import
           currency: effective_currency,
           name: row.name,
           exclude_entry_ids: claimed_entry_ids
-        )
+        ) unless identity
 
         if duplicate_entry
           # Update existing transaction instead of creating a new one. It keeps
@@ -79,6 +101,7 @@ class TransactionImport < Import
               name: row.name,
               currency: effective_currency,
               notes: row.notes,
+              idempotency_key: identity,
               import: self,
               import_locked: true
             )
@@ -152,6 +175,25 @@ class TransactionImport < Import
   end
 
   private
+
+    def statement_row_identity(row)
+      return unless row
+
+      source = csv_value(row, "statement_source").presence
+      external_id = csv_value(row, "statement_row_id").presence
+      return unless source || external_id
+      unless source && external_id
+        raise Import::MappingError, "A statement row must have both statement_source and statement_row_id."
+      end
+
+      "statement-csv:#{Digest::SHA256.hexdigest([ source, external_id ].to_json)}"
+    end
+
+    def verify_statement_row!(previous, incoming, row_number)
+      return if previous == incoming
+
+      raise Import::MappingError, "Row #{row_number}: statement identity matches a different date, amount, or currency."
+    end
 
     # A CSV write and its balance-sync marker commit together. Other import
     # types can preserve committed rows for their existing recovery workflow.
