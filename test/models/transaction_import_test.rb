@@ -7,6 +7,53 @@ class TransactionImportTest < ActiveSupport::TestCase
     @subject = @import = imports(:transaction)
   end
 
+  test "re-uploading identified rows keeps one entry per identity and preserves similar movements" do
+    account = accounts(:depository)
+    csv = <<~CSV
+      date,amount,name,statement_source,statement_row_id
+      2024-05-15,-42.50,Deposit,statement-feed,A
+      2024-05-15,-42.50,Deposit,statement-feed,B
+      2024-05-15,-42.50,Deposit,statement-feed,A
+      2024-05-15,-42.50,Deposit,another-feed,A
+    CSV
+
+    first = build_statement_import(account, csv)
+    second = build_statement_import(account, csv)
+    assert_difference -> { account.entries.count }, 3 do
+      first.publish
+      second.publish
+    end
+    assert first.reload.complete?
+    assert second.reload.complete?
+    assert_equal 3, first.entries.count
+    assert_empty second.entries
+  end
+
+  test "an identified row with conflicting ledger values rolls back the import for review" do
+    account = accounts(:depository)
+    header = "date,amount,name,statement_source,statement_row_id\n"
+    first = build_statement_import(account, header + "2024-05-15,-42.50,Deposit,statement-feed,A\n")
+    first.publish
+    second = build_statement_import(account, header + <<~CSV)
+      2024-05-15,-42.50,Deposit,statement-feed,B
+      2024-05-15,-48.00,Deposit,statement-feed,A
+    CSV
+
+    assert_no_difference -> { account.entries.count } do
+      second.publish
+    end
+    assert second.reload.failed?
+    assert_includes second.error, "statement identity matches a different date, amount, or currency"
+  end
+
+  def build_statement_import(account, csv)
+    account.family.imports.create!(type: "TransactionImport", account:, raw_file_str: csv,
+      date_col_label: "date", amount_col_label: "amount", name_col_label: "name",
+      date_format: "%Y-%m-%d", amount_type_strategy: "signed_amount",
+      signage_convention: "inflows_negative").tap(&:generate_rows_from_csv)
+  end
+  private :build_statement_import
+
   test "presets the export settings for a Sure transactions.csv export" do
     @import.amount_type_strategy = "custom_column"
     @import.raw_file_str = "\uFEFF#{Family::DataExporter::TRANSACTIONS_CSV_HEADERS.join(",").upcase},counterparty_iban\n2024-05-15,Checking,42.5,Grocery,,,,USD,\n"
