@@ -1,3 +1,5 @@
+require "digest"
+
 class ZakatController < ApplicationController
   before_action :require_preview_features!
   before_action :prepare_review
@@ -7,6 +9,13 @@ class ZakatController < ApplicationController
 
   def review
     @review.items
+  end
+
+  def result
+    no_store
+    @result = @demo ? demo_result : sure_result
+  rescue Zakat::SureAssessment::UnavailableAccountSelection
+    raise ActiveRecord::RecordNotFound
   end
 
   def confirm_review
@@ -24,7 +33,10 @@ class ZakatController < ApplicationController
       @demo = params[:demo] == "1"
       raise ActiveRecord::RecordNotFound if @demo && !@demo_available
 
-      example = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read).fetch("cases").fetch("calculated") if @demo
+      if @demo
+        @demo_cases = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read).fetch("cases")
+        example = @demo_cases.fetch("calculated")
+      end
       policy = params[:policy_id]
       if policy.present? && policy != Zakat::AssessmentReview::POLICY_ID
         return invalid_setup("invalid_policy")
@@ -38,6 +50,26 @@ class ZakatController < ApplicationController
 
       @review = Zakat::AssessmentReview.new(user: Current.user, family: Current.family, date: date, account_ids: account_ids, example: example)
       @review_params = { policy_id: @review.policy_id, assessment_date: date.iso8601, locale: locale_from_param, demo: ("1" if @demo), account_ids: account_ids }.compact
+    end
+
+    def demo_result
+      @demo_case = params.fetch(:demo_case, "calculated")
+      example = @demo_cases[@demo_case]
+      raise ActiveRecord::RecordNotFound unless example && @review.date == @review.example_date
+
+      example.deep_symbolize_keys
+    end
+
+    def sure_result
+      # Authorize the review scope again. Review-only inputs do not establish
+      # ownership, dated prices, or an attestation for calculation.
+      @review.items if @review.account_ids
+      request = { policy_id: @review.policy_id, assessment_date: @review.date.iso8601,
+        time_zone: @review.time_zone, base_currency: @review.currency, account_ids: @review.account_ids }.compact
+      assessment_id = Digest::SHA256.hexdigest([ Current.user.id, Current.family.id, request ].to_json)
+      Zakat::SureAssessment.new(request:, assessment_id:, verified_shares: {}, silver_prices: {},
+        precision: Money::Currency.new(@review.currency).default_precision, eligible_owner: !Current.user.guest?,
+        total_loss_status: :unknown).call
     end
 
     def assessment_date(example)

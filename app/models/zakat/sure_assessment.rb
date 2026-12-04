@@ -4,6 +4,8 @@ module Zakat
   # Reads current Sure data on demand, without writing or publishing a cached
   # result. Silver prices and ownership evidence come from trusted server code.
   class SureAssessment
+    class UnavailableAccountSelection < ArgumentError; end
+
     def initialize(request:, assessment_id:, verified_shares:, silver_prices:,
                    precision:, eligible_owner:, total_loss_status:, property_evidence: {})
       @request = request
@@ -35,7 +37,7 @@ module Zakat
           ownership_share: history.ownership_share, balances: history.source_rows } ]
       end
       if selected_ids
-        raise ArgumentError, "Account selection unavailable" unless (selected_ids - accounts.keys - properties.keys).empty?
+        raise UnavailableAccountSelection unless (selected_ids - accounts.keys - properties.keys).empty?
 
         accounts = accounts.slice(*selected_ids)
       end
@@ -87,7 +89,7 @@ module Zakat
           account.owner_id == Current.user.id || @verified_shares.key?([ Current.user.id, account.id ])
         end
         if selected_ids && !(selected_ids - accounts.map(&:id) - properties.keys).empty?
-          raise ArgumentError, "Account selection unavailable"
+          raise UnavailableAccountSelection
         end
 
         # Imports queue a family sync before it fans out to account syncs.
