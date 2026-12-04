@@ -75,7 +75,8 @@
   </section>
 
   <% if !@demo && %w[calculated not_due].include?(@result[:assessment_status].to_s) %>
-    <%= render DS::Button.new(text: t("zakat.result.publish"), href: publish_result_zakat_path(@review_params), method: :post) %>
+    <%= render DS::Button.new(text: t("zakat.result.publish"), href: publish_result_zakat_path(@review_params),
+          method: :post, params: { snapshot_revision: @result.dig(:snapshot, :revision) }) %>
   <% end %>
 
   <% if (comparison = @result[:comparison]) %>
@@ -87,7 +88,8 @@
     <% else %>
       <p class="text-sm text-secondary">
         <%= t("zakat.result.revision_delta") %>
-        <bdi dir="ltr"><%= comparison.fetch(:delta_amount) %> <%= currency %></bdi>
+        <bdi dir="ltr"><%= comparison.fetch(:previous_amount) %> → <%= @result.fetch(:display_amount) %> <%= currency %></bdi>
+        <bdi dir="ltr">(<%= comparison.fetch(:delta_amount) %> <%= currency %>)</bdi>
       </p>
     <% end %>
   <% end %>

@@ -244,26 +244,49 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     request = { locale: "en", assessment_date: @date, account_ids: [ accounts(:depository).id ] }
     fixture = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read)
       .fetch("cases").fetch("calculated").deep_symbolize_keys
-    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
-      fixture.merge(processing_state: :ready, assessment_status: :calculated)
-    )
+    initial = fixture.merge(processing_state: :ready, assessment_status: :calculated,
+      snapshot: fixture.fetch(:snapshot).merge(source: "sure"))
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(initial)
+    first_revision = initial.dig(:snapshot, :revision)
 
     assert_no_difference "Zakat::AssessmentRevision.count" do
       get result_zakat_url, params: request
       assert_response :success
-      assert_select "form[action=?][method=post]", publish_result_zakat_path(request.merge(policy_id: @policy))
+      assert_select "form[action=?][method=post]", publish_result_zakat_path(request.merge(policy_id: @policy)) do
+        assert_select "input[type=hidden][name=snapshot_revision][value=?]", first_revision
+      end
     end
 
     assert_difference "Zakat::AssessmentRevision.count", 1 do
-      post publish_result_zakat_url, params: request
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
       assert_response :see_other
     end
 
     assert_no_difference "Zakat::AssessmentRevision.count" do
-      post publish_result_zakat_url, params: request
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
       assert_response :see_other
       follow_redirect!
       assert_response :success
+    end
+
+    corrected = initial.merge(amount: "700.0000", display_amount: "700.00",
+      snapshot: initial.fetch(:snapshot).merge(revision: "newer-revision"))
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(corrected)
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
+      assert_response :see_other
+      assert_equal "The assessment changed. Review the current result before saving.", flash[:alert]
+      follow_redirect!
+      assert_select "[data-zakat-amount]", "700.00 ILS"
+    end
+
+    assert_difference "Zakat::AssessmentRevision.count", 1 do
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: corrected.dig(:snapshot, :revision))
+      assert_response :see_other
+      follow_redirect!
+      assert_select "bdi", "800.0 → 700.00 ILS"
+      assert_select "bdi", "(-100.0 ILS)"
     end
   end
 
