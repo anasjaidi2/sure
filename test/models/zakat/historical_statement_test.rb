@@ -12,8 +12,8 @@ class ZakatHistoricalStatementTest < ActiveSupport::TestCase
     upload.tempfile.rewind
 
     statement = AccountStatement.create_from_upload!(family: owner.family, account:, file: upload)
-    statement.update!(period_end_on: date, currency: "USD", closing_balance: 500)
-    statement.update_column(:sanitized_parser_output, { "pdf" => { "edited_balances" => [ "closing_balance" ] } })
+    statement.assign_attributes(period_end_on: date, currency: "USD", closing_balance: 500)
+    assert statement.save_review
 
     observations = evidence(owner, account, date)
     assert_equal 1, observations.size
@@ -23,6 +23,9 @@ class ZakatHistoricalStatementTest < ActiveSupport::TestCase
     assert_empty evidence(owner, account, date + 1)
     assert_empty evidence(users(:family_member), account, date)
     assert_empty evidence(users(:josh), account, date)
+
+    statement.update!(closing_balance: 600)
+    assert_equal :unknown, evidence(owner, account, date).first.source
   ensure
     upload&.tempfile&.close!
   end

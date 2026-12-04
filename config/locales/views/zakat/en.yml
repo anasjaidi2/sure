@@ -25,6 +25,7 @@ en:
       historical_evidence:
         statement: "Statement closing balance for review"
         manual: "Manually edited closing balance for review"
+        unknown: "Closing balance for review (source unknown)"
         attestation: "User-reported closing balance for review"
         conflict: "The closing balances provided for this date disagree."
       empty_title: No assets to review

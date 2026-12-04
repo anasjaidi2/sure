@@ -76,7 +76,7 @@ class AccountStatementsController < ApplicationController
     @statement.assign_attributes(attrs)
     @statement.assign_account_match if @statement.account.nil? && !@statement.rejected?
 
-    if @statement.save
+    if @statement.save_review
       redirect_to account_statement_path(@statement), notice: t("account_statements.update.success")
     else
       @accounts = Current.user.accessible_accounts.visible.alphabetically

@@ -85,6 +85,12 @@ class ZakatSureAssessmentTest < ActiveSupport::TestCase
     assert_includes assess(shares:)[:reason_codes], :transfer_reconciliation_required
     @request[:attestation][:no_material_debt] = true
 
+    legs = [ debit, credit ]
+    legs.each { |leg| leg.entryable.update!(extra: { "plaid" => { "pending" => true } }) }
+    assert_empty Entry.excluding_pending.where(id: legs.map(&:id))
+    assert_equal "900.00", assess(shares:)[:display_amount]
+
+    legs.each { |leg| leg.entryable.update!(extra: { "plaid" => { "pending" => false } }) }
     credit.update!(date: debit.date)
     assert_equal "900.00", assess(shares:)[:display_amount]
   end

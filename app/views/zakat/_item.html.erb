@@ -12,7 +12,7 @@
   <% elsif !item.property %>
     <p class="text-sm text-secondary"><%= t("zakat.review.missing_balance") %></p>
     <% evidence = item.historical_evidence %>
-    <% if evidence&.status == :verified %>
+    <% if evidence&.observation %>
       <% observation = evidence.observation %>
       <p class="text-sm text-secondary">
         <%= t("zakat.review.historical_evidence.#{observation.source}") %>

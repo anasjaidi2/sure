@@ -35,11 +35,13 @@ module Zakat
     def self.in_transit_during?(authorized_owned_account_ids:, from:, through:)
       return false if authorized_owned_account_ids.size < 2
 
+      balance_entry_ids = Entry.excluding_pending.excluding_split_parents
+        .where(account_id: authorized_owned_account_ids, date: ..Date.current).select(:id)
+
       Transfer.confirmed
         .joins("INNER JOIN entries outgoing ON outgoing.entryable_type = 'Transaction' AND outgoing.entryable_id = transfers.outflow_transaction_id")
         .joins("INNER JOIN entries incoming ON incoming.entryable_type = 'Transaction' AND incoming.entryable_id = transfers.inflow_transaction_id")
-        .where("outgoing.account_id IN (?) AND incoming.account_id IN (?)",
-          authorized_owned_account_ids, authorized_owned_account_ids)
+        .where(outgoing: { id: balance_entry_ids }, incoming: { id: balance_entry_ids })
         .where("outgoing.account_id <> incoming.account_id AND outgoing.date <> incoming.date")
         .where("LEAST(outgoing.date, incoming.date) <= ? AND GREATEST(outgoing.date, incoming.date) > ?", through, from)
         .exists?

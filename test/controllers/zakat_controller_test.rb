@@ -116,30 +116,40 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "shows exact-date statement evidence without filling the daily cash gap" do
     sign_in @user
     account = accounts(:depository)
+    date = "2025-01-31"
     upload = ActionDispatch::Http::UploadedFile.new(
       tempfile: Tempfile.new([ "zakat-close", ".csv" ]), filename: "zakat-close.csv", type: "text/csv"
     )
-    upload.tempfile.write("date,description,amount\n2026-12-04,Deposit,100.00\n")
+    upload.tempfile.write("date,description,amount\n#{date},Deposit,100.00\n")
     upload.tempfile.rewind
     statement = AccountStatement.create_from_upload!(family: @user.family, account:, file: upload)
-    statement.update!(period_end_on: @date, currency: account.currency, closing_balance: 500)
+    statement.update!(period_end_on: date, currency: account.currency, closing_balance: 499)
 
-    params = { locale: "en", assessment_date: @date, account_ids: [ account.id ] }
+    params = { locale: "en", assessment_date: date, account_ids: [ account.id ] }
+    get review_zakat_url, params: params
+    assert_response :success
+    assert_includes response.body, "Closing balance for review (source unknown)"
+    assert_not_includes response.body, "Statement closing balance for review"
+
+    patch account_statement_url(statement), params: { account_statement: { closing_balance: "500.00" } }
+    assert_response :redirect
+
     get review_zakat_url, params: params
     assert_response :success
     assert_includes response.body, "No balance is recorded"
-    assert_includes response.body, "Statement closing balance for review"
+    assert_includes response.body, "Manually edited closing balance for review"
+    assert_not_includes response.body, "Closing balance for review (source unknown)"
     assert_not_includes response.body, "Sure daily balance"
-    assert_select "time[datetime=?]", @date
+    assert_select "time[datetime=?]", date
 
-    get review_zakat_url, params: params.merge(assessment_date: "2026-12-05")
+    get review_zakat_url, params: params.merge(assessment_date: "2025-02-01")
     assert_response :success
-    assert_not_includes response.body, "Statement closing balance for review"
+    assert_not_includes response.body, "Manually edited closing balance for review"
 
     post confirm_review_zakat_url, params: params.merge(asset_reviews: { account.id => { closing_balance: "499.99" } })
     assert_response :success
     assert_includes response.body, "closing balances provided for this date disagree"
-    assert_not_includes response.body, "Statement closing balance for review"
+    assert_not_includes response.body, "Manually edited closing balance for review"
     assert_equal 500, statement.reload.closing_balance
 
     member = users(:family_member)
@@ -148,7 +158,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     sign_in member
     get review_zakat_url, params: params
     assert_response :success
-    assert_not_includes response.body, "Statement closing balance for review"
+    assert_not_includes response.body, "Manually edited closing balance for review"
   ensure
     upload&.tempfile&.close!
   end
