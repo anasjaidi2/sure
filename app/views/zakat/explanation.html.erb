@@ -1,0 +1,35 @@
+<% title t("zakat.explanation.title") %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<div class="mx-auto max-w-2xl space-y-6 pb-6" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+  <header class="space-y-2">
+    <%= render DS::Link.new(text: t("zakat.explanation.back"),
+          href: result_zakat_path(@review_params.merge(demo_case: (@demo_case if @demo)).compact), variant: "secondary") %>
+    <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.explanation.title") %></h1>
+    <p class="text-sm text-secondary">
+      <time datetime="<%= @review.date.iso8601 %>" dir="ltr"><%= format_date(@review.date, :long) %></time>
+      <span aria-hidden="true">·</span>
+      <%= t("zakat.policy") %>
+    </p>
+  </header>
+
+  <section class="space-y-3 rounded-xl border border-primary bg-container p-4">
+    <% if @explanation.previous_amount && @explanation.current_amount %>
+      <% precision = Money::Currency.new(@explanation.currency).default_precision %>
+      <p class="text-3xl font-semibold text-primary">
+        <bdi dir="ltr" data-zakat-explanation>
+          <%= number_with_precision(@explanation.previous_amount, precision:) %> → <%= number_with_precision(@explanation.current_amount, precision:) %> <%= @explanation.currency %>
+        </bdi>
+      </p>
+      <p>
+        <%= t("zakat.explanation.delta") %>
+        <bdi dir="ltr"><%= number_with_precision(@explanation.delta, precision:) %> <%= @explanation.currency %></bdi>
+      </p>
+    <% end %>
+    <p class="text-sm text-secondary"><%= t("zakat.result_explanation.#{@explanation.status}") %></p>
+    <% @explanation.reference_ids.each do |reference| %>
+      <p class="text-sm text-secondary"><%= t("zakat.explanation.reference", reference: reference) %></p>
+    <% end %>
+  </section>
+</div>

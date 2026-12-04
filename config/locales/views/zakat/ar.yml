@@ -1,6 +1,16 @@
 ---
 ar:
   zakat:
+    result_explanation:
+      duplicate_entry_removed: انخفضت النتيجة بعد حذف قيد مكرر.
+      cause_unknown: سبب تغيّر النتيجة غير مؤكّد.
+      unavailable: تعذّرت مقارنة النتيجتين.
+      updating: التقييم قيد التحديث. تحقّق مجددًا بعد اكتمال المزامنة.
+    explanation:
+      title: ليش تغيّرت زكاتي؟
+      back: رجوع إلى نتيجة الزكاة
+      delta: الفرق
+      reference: "القاعدة الموثقة: %{reference}"
     navigation: زكاتي
     preview: تجريبي
     policy: النقد وفق المذهب الحنفي · نصاب الفضة
@@ -36,6 +46,7 @@ ar:
     result:
       publish: "احفظ مراجعة التقييم"
       revision_delta: "الفرق عن المراجعة المحفوظة السابقة"
+      why_changed: ليش تغيّرت؟
       title: نتيجة الزكاة
       open: اعرض نتيجة الزكاة
       back: رجوع إلى مراجعة الأموال

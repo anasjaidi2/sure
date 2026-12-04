@@ -1,6 +1,16 @@
 ---
 en:
   zakat:
+    result_explanation:
+      duplicate_entry_removed: The result decreased after a duplicate entry was removed.
+      cause_unknown: The reason for the change has not been verified.
+      unavailable: The two results cannot be compared.
+      updating: The assessment is being updated. Check again after synchronization.
+    explanation:
+      title: Why did your Zakat change?
+      back: Back to the Zakat result
+      delta: Change
+      reference: "Documented rule: %{reference}"
     navigation: Zakat
     preview: Preview
     policy: Hanafi cash · silver nisab
@@ -36,6 +46,7 @@ en:
     result:
       publish: "Save assessment revision"
       revision_delta: "Change from previous saved revision"
+      why_changed: Why did it change?
       title: Zakat result
       open: View Zakat result
       back: Back to asset review

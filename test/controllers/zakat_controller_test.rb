@@ -330,6 +330,77 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "explains the demo correction from 800 to 700 in both languages" do
+    sign_in @user
+    context = { locale: "en", assessment_date: @date, demo: "1" }
+
+    get explanation_zakat_url, params: context.merge(demo_case: "calculated_after_correction")
+    assert_response :success
+    assert_select "[data-zakat-explanation]", "800.00 → 700.00 ILS"
+    assert_includes response.body, "duplicate entry was removed"
+    assert_select "a[href=?]", result_zakat_path(context.merge(demo_case: "calculated_after_correction"))
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+
+    get explanation_zakat_url, params: context.merge(demo_case: "calculated_after_correction", locale: "ar")
+    assert_response :success
+    assert_select "[dir=rtl][lang=ar] h1", "ليش تغيّرت زكاتي؟"
+    assert_select "[data-zakat-explanation]", "800.00 → 700.00 ILS"
+    assert_includes response.body, "حذف قيد مكرر"
+  end
+
+  test "withholds the explanation when the two results cannot be compared" do
+    sign_in @user
+    context = { locale: "en", assessment_date: @date, demo: "1" }
+
+    get explanation_zakat_url, params: context.merge(demo_case: "not_due")
+    assert_response :success
+    assert_includes response.body, "cannot be compared"
+    assert_select "[data-zakat-explanation]", count: 0
+
+    get explanation_zakat_url, params: context.merge(demo_case: "updating")
+    assert_response :success
+    assert_includes response.body, "cannot be compared"
+  end
+
+  test "explains a saved revision change without inventing a verified cause" do
+    sign_in @user
+    request = { locale: "en", assessment_date: @date, account_ids: [ accounts(:depository).id ] }
+    fixture = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read)
+      .fetch("cases").fetch("calculated").deep_symbolize_keys
+    corrected = fixture.merge(
+      snapshot: fixture.fetch(:snapshot).merge(revision: "demo-revision-b"),
+      amount: "700.0000", eligible_amount: "700.0000"
+    )
+
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
+      fixture.merge(processing_state: :ready, assessment_status: :calculated)
+    )
+    post publish_result_zakat_url, params: request
+    assert_response :see_other
+
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
+      corrected.merge(processing_state: :ready, assessment_status: :calculated)
+    )
+    post publish_result_zakat_url, params: request
+    assert_response :see_other
+
+    get explanation_zakat_url, params: request
+    assert_response :success
+    assert_select "[data-zakat-explanation]", "800.00 → 700.00 ILS"
+    assert_includes response.body, "has not been verified"
+    assert_not_includes response.body, "duplicate"
+  end
+
+  test "returns 404 for an explanation outside the viewer's scope" do
+    viewer = users(:empty)
+    enable_preview(viewer)
+    sign_in viewer
+
+    get explanation_zakat_url, params: { account_ids: [ accounts(:depository).id ] }
+    assert_response :not_found
+    assert_not_includes response.body, accounts(:depository).name
+  end
+
   private
 
     def with_cash_evidence(evidence)
