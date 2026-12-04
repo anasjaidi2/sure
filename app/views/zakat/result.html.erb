@@ -74,11 +74,22 @@
     <% end %>
   </section>
 
-  <% if @demo && (comparison = @result[:comparison]) %>
-    <p class="text-sm text-secondary">
-      <%= t("zakat.result.reasons.duplicate_entry_removed") %>
-      <bdi dir="ltr"><%= comparison.fetch(:previous_amount) %> → <%= @result.fetch(:display_amount) %> <%= currency %></bdi>
-    </p>
+  <% if !@demo && %w[calculated not_due].include?(@result[:assessment_status].to_s) %>
+    <%= render DS::Button.new(text: t("zakat.result.publish"), href: publish_result_zakat_path(@review_params), method: :post) %>
+  <% end %>
+
+  <% if (comparison = @result[:comparison]) %>
+    <% if @demo %>
+      <p class="text-sm text-secondary">
+        <%= t("zakat.result.reasons.duplicate_entry_removed") %>
+        <bdi dir="ltr"><%= comparison.fetch(:previous_amount) %> → <%= @result.fetch(:display_amount) %> <%= currency %></bdi>
+      </p>
+    <% else %>
+      <p class="text-sm text-secondary">
+        <%= t("zakat.result.revision_delta") %>
+        <bdi dir="ltr"><%= comparison.fetch(:delta_amount) %> <%= currency %></bdi>
+      </p>
+    <% end %>
   <% end %>
 
   <% if @result.fetch(:items).any? %>

@@ -225,6 +225,48 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "لا توجد أموال للمراجعة"
   end
 
+  test "returns 404 for a shared account without verified assessment ownership" do
+    viewer = users(:family_member)
+    enable_preview(viewer)
+    sign_in viewer
+    request = { assessment_date: @date, account_ids: [ accounts(:depository).id ] }
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      get result_zakat_url, params: request
+      assert_response :not_found
+      post publish_result_zakat_url, params: request
+      assert_response :not_found
+    end
+  end
+
+  test "reading a complete result does not publish and an explicit retry is idempotent" do
+    sign_in @user
+    request = { locale: "en", assessment_date: @date, account_ids: [ accounts(:depository).id ] }
+    fixture = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read)
+      .fetch("cases").fetch("calculated").deep_symbolize_keys
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
+      fixture.merge(processing_state: :ready, assessment_status: :calculated)
+    )
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      get result_zakat_url, params: request
+      assert_response :success
+      assert_select "form[action=?][method=post]", publish_result_zakat_path(request.merge(policy_id: @policy))
+    end
+
+    assert_difference "Zakat::AssessmentRevision.count", 1 do
+      post publish_result_zakat_url, params: request
+      assert_response :see_other
+    end
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      post publish_result_zakat_url, params: request
+      assert_response :see_other
+      follow_redirect!
+      assert_response :success
+    end
+  end
+
   private
     def enable_preview(user)
       user.update!(preferences: (user.preferences || {}).merge("preview_features_enabled" => true))

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_174000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3172,6 +3172,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
     t.index ["status"], name: "index_wise_items_on_status"
   end
 
+  create_table "zakat_assessment_revisions", force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "assessment_key", null: false
+    t.string "snapshot_revision", null: false
+    t.decimal "amount", null: false
+    t.datetime "created_at", null: false
+    t.index ["user_id", "assessment_key", "id"], name: "index_zakat_revisions_on_assessment_and_order"
+    t.index ["user_id", "assessment_key", "snapshot_revision"], name: "index_zakat_revisions_on_assessment_and_snapshot", unique: true
+  end
+
   add_foreign_key "account_providers", "accounts", on_delete: :cascade
   add_foreign_key "account_shares", "accounts"
   add_foreign_key "account_shares", "users"
@@ -3385,4 +3395,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_120000) do
   add_foreign_key "weekly_cleanup_runs", "users", on_delete: :cascade
   add_foreign_key "wise_accounts", "wise_items", on_delete: :cascade
   add_foreign_key "wise_items", "families"
+  add_foreign_key "zakat_assessment_revisions", "users", on_delete: :cascade
 end

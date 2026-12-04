@@ -504,6 +504,7 @@ Rails.application.routes.draw do
   resource :zakat, only: :show, controller: "zakat" do
     get :review
     get :result
+    post :publish_result
     post :confirm_review
   end
 

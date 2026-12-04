@@ -18,6 +18,16 @@ class ZakatController < ApplicationController
     raise ActiveRecord::RecordNotFound
   end
 
+  def publish_result
+    raise ActiveRecord::RecordNotFound if @demo
+
+    no_store
+    sure_result(publish: true)
+    redirect_to result_zakat_path(@review_params), status: :see_other
+  rescue Zakat::SureAssessment::UnavailableAccountSelection
+    raise ActiveRecord::RecordNotFound
+  end
+
   def confirm_review
     @review.apply_details(review_details)
     @confirmed = true
@@ -60,16 +70,17 @@ class ZakatController < ApplicationController
       example.deep_symbolize_keys
     end
 
-    def sure_result
+    def sure_result(publish: false)
       # Authorize the review scope again. Review-only inputs do not establish
       # ownership, dated prices, or an attestation for calculation.
       @review.items if @review.account_ids
       request = { policy_id: @review.policy_id, assessment_date: @review.date.iso8601,
         time_zone: @review.time_zone, base_currency: @review.currency, account_ids: @review.account_ids }.compact
       assessment_id = Digest::SHA256.hexdigest([ Current.user.id, Current.family.id, request ].to_json)
-      Zakat::SureAssessment.new(request:, assessment_id:, verified_shares: {}, silver_prices: {},
+      assessment = Zakat::SureAssessment.new(request:, assessment_id:, verified_shares: {}, silver_prices: {},
         precision: Money::Currency.new(@review.currency).default_precision, eligible_owner: !Current.user.guest?,
-        total_loss_status: :unknown).call
+        total_loss_status: :unknown)
+      publish ? assessment.publish : assessment.call
     end
 
     def assessment_date(example)

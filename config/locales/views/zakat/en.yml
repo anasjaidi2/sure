@@ -34,6 +34,8 @@ en:
       confirm: Confirm review details
       confirmed: Review details confirmed for this screen. Your Sure accounts are unchanged.
     result:
+      publish: "Save assessment revision"
+      revision_delta: "Change from previous saved revision"
       title: Zakat result
       open: View Zakat result
       back: Back to asset review

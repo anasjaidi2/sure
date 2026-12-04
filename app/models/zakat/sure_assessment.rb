@@ -23,40 +23,53 @@ module Zakat
       raise ArgumentError, "Assessment unavailable" unless Current.user && Current.family
       raise ArgumentError, "Unsupported zakat policy" unless @request.fetch(:policy_id) == CashAssessment::POLICY
 
-      date = Date.iso8601(@request.fetch(:assessment_date))
-      start_date = @request.dig(:attestation, :hawl_started_on)
-      from = start_date ? [ Date.iso8601(start_date), date ].min : date
-      selected_ids = @request[:account_ids]
-      properties = properties_for(selected_ids)
-      before = sync_signature(selected_ids, properties)
-      state = processing_state(before)
-      return assessment({}, {}, nil).pending(state) if state
+      evaluate(Current.user, Current.family, publish: false)
+    end
 
-      accounts = CashSnapshot.new(from:, as_of: date, verified_shares: @verified_shares).call.to_h do |history|
-        [ history.account_id, { label: history.label, currency: history.currency,
-          ownership_share: history.ownership_share, balances: history.source_rows } ]
-      end
-      if selected_ids
-        raise UnavailableAccountSelection unless (selected_ids - accounts.keys - properties.keys).empty?
+    def publish
+      user = Current.user
+      family = Current.family
+      raise ArgumentError, "Assessment unavailable" unless user && family
+      raise ArgumentError, "Unsupported zakat policy" unless @request.fetch(:policy_id) == CashAssessment::POLICY
 
-        accounts = accounts.slice(*selected_ids)
-      end
-
-      rates = exchange_rates(accounts, from..date)
-      revision = Digest::SHA256.hexdigest([
-        Current.user.id, Current.family.id, @request, before, accounts, rates, @silver_prices, @total_loss_status,
-        properties
-      ].map(&:inspect).join("\n"))
-      snapshot = { revision:, captured_at: Time.current.utc.iso8601, source: "sure" }
-      result = assessment(accounts, rates, snapshot, properties:).call
-      after = sync_signature(selected_ids, properties_for(selected_ids))
-
-      return assessment({}, {}, nil).pending(:updating) unless before == after
-
-      result
+      user.with_lock { evaluate(user, family, publish: true) }
     end
 
     private
+
+      def evaluate(user, family, publish:)
+        date = Date.iso8601(@request.fetch(:assessment_date))
+        start_date = @request.dig(:attestation, :hawl_started_on)
+        from = start_date ? [ Date.iso8601(start_date), date ].min : date
+        selected_ids = @request[:account_ids]
+        properties = properties_for(selected_ids)
+        before = sync_signature(selected_ids, properties)
+        state = processing_state(before)
+        return assessment({}, {}, nil).pending(state) if state
+
+        accounts = CashSnapshot.new(from:, as_of: date, verified_shares: @verified_shares).call.to_h do |history|
+          [ history.account_id, { label: history.label, currency: history.currency,
+            ownership_share: history.ownership_share, balances: history.source_rows } ]
+        end
+        if selected_ids
+          raise UnavailableAccountSelection unless (selected_ids - accounts.keys - properties.keys).empty?
+
+          accounts = accounts.slice(*selected_ids)
+        end
+
+        rates = exchange_rates(accounts, from..date)
+        revision = Digest::SHA256.hexdigest([
+          Current.user.id, Current.family.id, @request, before, accounts, rates, @silver_prices, @total_loss_status,
+          properties
+        ].map(&:inspect).join("\n"))
+        snapshot = { revision:, captured_at: Time.current.utc.iso8601, source: "sure" }
+        result = assessment(accounts, rates, snapshot, properties:).call
+        after = sync_signature(selected_ids, properties_for(selected_ids))
+
+        return assessment({}, {}, nil).pending(:updating) unless before == after
+
+        result.merge(comparison: AssessmentRevision.comparison_for(user:, family:, result:, publish:))
+      end
 
       def assessment(accounts, rates, snapshot, properties: {})
         AssessmentV1.new(request: @request, assessment_id: @assessment_id, accounts:, rates:, snapshot:,
