@@ -1,0 +1,135 @@
+require "test_helper"
+
+class ZakatControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = users(:family_admin)
+    @date = "2026-12-04"
+    @policy = Zakat::AssessmentReview::POLICY_ID
+    enable_preview(@user)
+    ensure_tailwind_build
+  end
+
+  test "requires sign in and preview access" do
+    get review_zakat_url
+    assert_redirected_to new_session_url
+
+    @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
+    sign_in @user
+
+    get zakat_url
+    assert_redirected_to root_path
+
+    post confirm_review_zakat_url
+    assert_redirected_to root_path
+  end
+
+  test "renders Arabic setup and review and keeps the selected date and policy" do
+    sign_in @user
+
+    get zakat_url, params: { locale: "ar", assessment_date: @date, policy_id: @policy, demo: "1" }
+    assert_response :success
+    assert_select "a[href=?]", zakat_path, text: "زكاتي"
+    assert_select "[dir=rtl][lang=ar] h1", "زكاتي"
+    assert_select "input[name=assessment_date][value=?]", @date
+    assert_select "option[selected][value=?]", @policy
+
+    get review_zakat_url, params: { locale: "ar", assessment_date: @date, policy_id: @policy, demo: "1" }
+    assert_response :success
+    assert_select "[dir=rtl][lang=ar] h1", "مراجعة الأموال"
+    assert_select "legend", "الحساب الجاري"
+    assert_select "legend", "المسكن"
+    assert_select "a[href=?]", zakat_path(assessment_date: @date, policy_id: @policy, locale: :ar, demo: "1")
+    assert_includes response.body, "بيانات عرض تجريبية"
+  end
+
+  test "shows the exact daily cash snapshot and distinguishes a missing day" do
+    sign_in @user
+    account = accounts(:depository)
+    account.balances.create!(date: @date, currency: account.currency, balance: 10, start_cash_balance: 10)
+
+    get review_zakat_url, params: { locale: "en", assessment_date: @date, account_ids: [ account.id ] }
+    assert_response :success
+    assert_select "legend", account.name
+    assert_includes response.body, Money.new(10, account.currency).format
+    assert_includes response.body, "Sure daily balance"
+    assert_includes response.body, "selected accounts only"
+
+    get review_zakat_url, params: { locale: "en", assessment_date: "2026-12-05", account_ids: [ account.id ] }
+    assert_response :success
+    assert_includes response.body, "No balance is recorded"
+    assert_not_includes response.body, "Sure daily balance"
+  end
+
+  test "rejects account IDs outside the viewer's scope on both routes" do
+    viewer = users(:empty)
+    enable_preview(viewer)
+    sign_in viewer
+    other_account = accounts(:depository)
+
+    get review_zakat_url, params: { account_ids: [ other_account.id ] }
+    assert_response :not_found
+    assert_not_includes response.body, other_account.name
+
+    post confirm_review_zakat_url, params: { asset_reviews: { other_account.id => { ownership_percent: "100" } } }
+    assert_response :not_found
+    assert_not_includes response.body, other_account.name
+  end
+
+  test "a read only share can be displayed but cannot submit changes" do
+    viewer = users(:family_member)
+    enable_preview(viewer)
+    account = accounts(:property)
+    account.account_shares.find_or_initialize_by(user: viewer).update!(permission: "read_only")
+    sign_in viewer
+
+    get review_zakat_url, params: { locale: "en", account_ids: [ account.id ] }
+    assert_response :success
+    assert_select "legend", account.name
+    assert_select "input[name=?]", "asset_reviews[#{account.id}][ownership_percent]", count: 0
+
+    post confirm_review_zakat_url, params: { asset_reviews: { account.id => { purpose: "rental" } } }
+    assert_response :not_found
+  end
+
+  test "validates and displays review details without changing the source property" do
+    sign_in @user
+    account = accounts(:property)
+    prior_attributes = account.attributes
+    input = { account.id => { purpose: "rental", ownership_percent: "25.5" } }
+
+    post confirm_review_zakat_url, params: { assessment_date: @date, asset_reviews: input }
+    assert_response :success
+    assert_select "option[value=rental][selected]"
+    assert_select "input[name=?][value=?]", "asset_reviews[#{account.id}][ownership_percent]", "25.5"
+    assert_equal prior_attributes, account.reload.attributes
+
+    input[account.id][:ownership_percent] = "101"
+    post confirm_review_zakat_url, params: { assessment_date: @date, asset_reviews: input }
+    assert_response :unprocessable_entity
+  end
+
+  test "rejects unavailable policy and invalid assessment date" do
+    sign_in @user
+
+    get review_zakat_url, params: { policy_id: "unimplemented" }
+    assert_response :unprocessable_entity
+
+    get review_zakat_url, params: { assessment_date: "2026-02-30" }
+    assert_response :unprocessable_entity
+  end
+
+  test "shows a localized empty state when no assets are available" do
+    viewer = users(:empty)
+    enable_preview(viewer)
+    sign_in viewer
+
+    get review_zakat_url, params: { locale: "ar" }
+    assert_response :success
+    assert_includes response.body, "لا توجد أموال للمراجعة"
+  end
+
+  private
+    def enable_preview(user)
+      user.update!(preferences: (user.preferences || {}).merge("preview_features_enabled" => true))
+    end
+end

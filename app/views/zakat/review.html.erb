@@ -1,0 +1,36 @@
+<% title t("zakat.review.title") %>
+<div class="mx-auto max-w-2xl space-y-6 pb-6" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+  <header class="space-y-2">
+    <%= render DS::Link.new(text: t("zakat.review.back"), href: zakat_path(@review_params), variant: "secondary") %>
+    <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.review.title") %></h1>
+    <p class="text-sm text-secondary"><%= t("zakat.review.context", date: format_date(@review.date, :long), policy: t("zakat.policy")) %></p>
+  </header>
+
+  <% if @demo %>
+    <%= render DS::Alert.new(message: t("zakat.demo.notice")) %>
+  <% end %>
+  <% if @review.account_ids %>
+    <%= render DS::Alert.new(message: t("zakat.review.selected_scope")) %>
+  <% end %>
+
+  <%= turbo_frame_tag "zakat-review", class: "block space-y-4" do %>
+    <% if @review_error %>
+      <%= render DS::Alert.new(message: @review_error, variant: :error, live: :alert) %>
+    <% elsif @confirmed %>
+      <%= render DS::Alert.new(message: t("zakat.review.confirmed"), variant: :success, live: :status) %>
+    <% end %>
+
+    <% if @review.items.empty? %>
+      <%= render DS::EmptyState.new(icon: "wallet", title: t("zakat.review.empty_title"),
+            description: @demo ? t("zakat.demo.empty", date: format_date(@review.example_date, :long)) : t("zakat.review.empty_description")) %>
+    <% else %>
+      <p class="text-sm text-secondary"><%= t("zakat.review.instructions") %></p>
+      <%= styled_form_with url: confirm_review_zakat_path(@review_params), method: :post, class: "space-y-4" do %>
+        <%= render partial: "item", collection: @review.items %>
+        <% if @review.items.any?(&:editable) %>
+          <%= render DS::Button.new(text: t("zakat.review.confirm"), type: "submit", full_width: true) %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>
