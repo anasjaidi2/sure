@@ -24,6 +24,10 @@ en:
       empty_title: No assets to review
       empty_description: The preview lists accessible cash accounts and properties.
       purpose: Property purpose
+      acquisition: How the property was acquired
+      acquisition_unknown: Choose an acquisition type
+      acquired_on: Acquisition date
+      purpose_since: Date this purpose began
       share: Ownership share (%)
       not_provided: Choose a purpose
       read_only: You have view-only access to this asset in this review.
@@ -35,6 +39,19 @@ en:
       resale: Held for resale
       mixed: Mixed use
       unsure: Not sure
+    acquisitions:
+      purchase: Purchase
+      inheritance: Inheritance
+      other: Other acquisition
+    property_reasons:
+      primary_residence: The personal residence is excluded from this assessment.
+      rental_property_principal: The property value is excluded. Eligible rent already reflected in cash is counted there once.
+      trade_candidate: Property purchased for resale needs a separate trade assessment.
+      resale_requires_review: Holding this property for resale requires a review of how and when it was acquired.
+      unproven_property_share: Enter a positive ownership share to classify this property.
+      unproven_acquisition: Enter the acquisition type and date to classify this property.
+      unproven_purpose: Enter the purpose and the date it began to classify this property.
+      unsupported_property_purpose: This property purpose needs a separate review.
     demo:
       open: Explore with demo data
       exit: Return to your accounts
@@ -44,4 +61,4 @@ en:
     errors:
       invalid_policy: Select an available Zakat policy.
       invalid_date: Enter a valid assessment date.
-      invalid_details: Check the property purpose and enter ownership shares between 0 and 100.
+      invalid_details: Check the property purpose, acquisition dates, and ownership shares between 0 and 100.

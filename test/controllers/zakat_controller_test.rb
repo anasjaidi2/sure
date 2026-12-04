@@ -109,6 +109,46 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "explains the confirmed property purpose and avoids adding rent to the cash balance" do
+    sign_in @user
+    property = accounts(:property)
+    cash = accounts(:depository)
+    cash.balances.create!(date: @date, currency: cash.currency, balance: 800, start_cash_balance: 800)
+    details = { acquisition: "purchase", acquired_on: "2024-01-01", purpose_since: "2024-01-01",
+      ownership_percent: "100" }
+    cases = {
+      "personal_residence" => "The personal residence is excluded from this assessment.",
+      "rental" => "Eligible rent already reflected in cash is counted there once.",
+      "resale" => "Property purchased for resale needs a separate trade assessment."
+    }
+
+    cases.each do |purpose, explanation|
+      post confirm_review_zakat_url, params: { locale: "en", assessment_date: @date,
+        account_ids: [ property.id, cash.id ], asset_reviews: { property.id => details.merge(purpose:) } }
+      assert_response :success
+      assert_includes response.body, explanation
+      assert_includes response.body, Money.new(800, cash.currency).format
+    end
+
+    post confirm_review_zakat_url, params: { locale: "en", assessment_date: @date, account_ids: [ property.id ],
+      asset_reviews: { property.id => details.merge(purpose: "resale", acquisition: "inheritance") } }
+    assert_response :success
+    assert_includes response.body, "requires a review of how and when it was acquired."
+  end
+
+  test "rejects property evidence that takes effect before acquisition or after the assessment" do
+    sign_in @user
+    property = accounts(:property)
+
+    %w[2023-12-31 2026-12-05].each do |purpose_since|
+      post confirm_review_zakat_url, params: { assessment_date: @date, asset_reviews: {
+        property.id => { purpose: "rental", acquired_on: "2024-01-01", acquisition: "purchase",
+          purpose_since:, ownership_percent: "50" }
+      } }
+      assert_response :unprocessable_entity
+    end
+  end
+
   test "rejects unavailable policy and invalid assessment date" do
     sign_in @user
 

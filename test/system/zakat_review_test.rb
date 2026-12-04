@@ -15,9 +15,15 @@ class ZakatReviewTest < ApplicationSystemTestCase
     assert_selector "[dir=rtl] h1", text: "مراجعة الأموال"
     assert_selector "legend", text: "المسكن"
     select "تأجير", from: "غرض العقار"
+    select "شراء", from: "طريقة التملّك"
+    fill_in "تاريخ التملّك", with: Date.new(2024, 1, 1)
+    fill_in "تاريخ بدء هذا الغرض", with: Date.new(2024, 2, 1)
     click_button "أكّد بيانات المراجعة"
     assert_text "تأكدت بيانات المراجعة لهذه الشاشة فقط."
     assert_selector "select option:checked", text: "تأجير", visible: :all
+    assert_field "تاريخ التملّك", with: "2024-01-01"
+    assert_field "تاريخ بدء هذا الغرض", with: "2024-02-01"
+    assert_text "الأجرة المؤهلة الظاهرة بالفعل في الرصيد النقدي تُحتسب هناك مرة واحدة."
 
     click_link "رجوع إلى إعداد التقييم"
     assert_field "تاريخ التقييم", with: "2026-12-04"

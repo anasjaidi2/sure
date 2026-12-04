@@ -65,11 +65,12 @@ class ZakatController < ApplicationController
 
       details.each_pair.to_h do |id, fields|
         raise Zakat::AssessmentReview::InvalidDetails unless fields.is_a?(ActionController::Parameters)
-        unless [ fields[:purpose], fields[:ownership_percent] ].all? { |value| value.nil? || value.is_a?(String) }
+        keys = %i[purpose ownership_percent acquired_on acquisition purpose_since]
+        unless keys.all? { |key| fields[key].nil? || fields[key].is_a?(String) }
           raise Zakat::AssessmentReview::InvalidDetails
         end
 
-        [ id, fields.permit(:purpose, :ownership_percent) ]
+        [ id, fields.permit(*keys) ]
       end
     end
 
