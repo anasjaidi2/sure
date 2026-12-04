@@ -1,0 +1,134 @@
+<% title t("zakat.result.title") %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<% currency = @result.fetch(:base_currency) %>
+<% status = @result[:assessment_status] || @result.fetch(:processing_state) %>
+<div class="mx-auto max-w-2xl space-y-6 pb-6" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+  <header class="space-y-2">
+    <%= render DS::Link.new(text: t("zakat.result.back"), href: review_zakat_path(@review_params), variant: "secondary") %>
+    <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.result.title") %></h1>
+    <p class="text-sm text-secondary">
+      <time datetime="<%= @review.date.iso8601 %>" dir="ltr"><%= format_date(@review.date, :long) %></time>
+      <span aria-hidden="true">·</span>
+      <%= t("zakat.policy") %>
+      <bdi dir="ltr"><%= currency %></bdi>
+    </p>
+  </header>
+
+  <% if @demo %>
+    <%= render DS::Alert.new(message: t("zakat.result.demo_notice")) %>
+    <nav class="flex flex-wrap gap-2" aria-label="<%= t("zakat.result.demo_cases") %>">
+      <% @demo_cases.each_key do |example| %>
+        <%= render DS::Link.new(text: t("zakat.result.examples.#{example}"),
+              href: result_zakat_path(@review_params.merge(demo_case: example)), variant: "secondary",
+              aria: { current: ("page" if @demo_case == example) }) %>
+      <% end %>
+    </nav>
+  <% elsif @review.account_ids %>
+    <%= render DS::Alert.new(message: t("zakat.review.selected_scope")) %>
+  <% end %>
+
+  <section class="space-y-3 rounded-xl border border-primary bg-container p-4">
+    <%= render DS::Alert.new(message: t("zakat.result.states.#{status}"), live: :status) %>
+    <% if @result[:display_amount] %>
+      <p class="text-3xl font-semibold text-primary">
+        <bdi dir="ltr" data-zakat-amount><%= @result.fetch(:display_amount) %> <%= currency %></bdi>
+      </p>
+    <% end %>
+    <% if @result.fetch(:processing_state).to_s != "ready" && !@demo %>
+      <%= render DS::Link.new(text: t("zakat.result.retry"), href: result_zakat_path(@review_params), variant: "secondary",
+            data: { turbo: false }) %>
+    <% end %>
+    <% if @result.fetch(:processing_state).to_s == "ready" %>
+      <p class="text-sm text-secondary">
+        <bdi dir="ltr"><%= @result.dig(:policy, :id) %></bdi>
+        <%= t("zakat.result.version", version: @result.dig(:policy, :version)) %>
+      </p>
+      <% if @result[:eligible_amount] %>
+        <p><%= t("zakat.result.basis") %> <bdi dir="ltr"><%= @result.fetch(:eligible_amount) %> <%= currency %></bdi></p>
+      <% end %>
+      <% if (rate = @result.dig(:formula, :rate)) %>
+        <p><%= t("zakat.result.formula", rate: number_to_percentage(BigDecimal(rate) * 100, strip_insignificant_zeros: true)) %></p>
+      <% end %>
+      <% if (start = @result.dig(:hawl, :started_on)) %>
+        <p><%= t("zakat.result.hawl_start") %> <bdi dir="ltr"><%= start %></bdi></p>
+      <% end %>
+      <% if (anniversary = @result.dig(:hawl, :anniversary_on)) %>
+        <p><%= t("zakat.result.hawl_anniversary") %> <bdi dir="ltr"><%= anniversary %></bdi></p>
+      <% end %>
+      <% @result.fetch(:nisab, {}).each do |point, nisab| %>
+        <% next unless nisab %>
+        <p class="text-sm text-secondary">
+          <%= t("zakat.result.nisab.#{point}") %>
+          <bdi dir="ltr"><%= nisab.fetch(:amount) %> <%= currency %> · <%= nisab.fetch(:date) %></bdi>
+          <%= t("zakat.result.source", source: nisab.dig(:source, :id)) %>
+        </p>
+      <% end %>
+      <% (@result.fetch(:reason_codes) + @result.fetch(:missing_fields).pluck(:code)).uniq.each do |reason| %>
+        <p class="text-sm text-secondary"><%= t("zakat.result.reasons.#{reason}", default: t("zakat.result.reasons.review")) %></p>
+      <% end %>
+      <% if !@demo && @result[:display_amount].nil? %>
+        <p class="text-sm text-secondary"><%= t("zakat.result.evidence") %></p>
+      <% end %>
+    <% end %>
+  </section>
+
+  <% if !@demo && %w[calculated not_due].include?(@result[:assessment_status].to_s) %>
+    <%= render DS::Button.new(text: t("zakat.result.publish"), href: publish_result_zakat_path(@review_params), method: :post) %>
+  <% end %>
+
+  <% if (comparison = @result[:comparison]) %>
+    <% if @demo %>
+      <p class="text-sm text-secondary">
+        <%= t("zakat.result.reasons.duplicate_entry_removed") %>
+        <bdi dir="ltr"><%= comparison.fetch(:previous_amount) %> → <%= @result.fetch(:display_amount) %> <%= currency %></bdi>
+      </p>
+    <% else %>
+      <p class="text-sm text-secondary">
+        <%= t("zakat.result.revision_delta") %>
+        <bdi dir="ltr"><%= comparison.fetch(:delta_amount) %> <%= currency %></bdi>
+      </p>
+    <% end %>
+  <% end %>
+
+  <% if @result.fetch(:items).any? %>
+    <section class="space-y-3">
+      <h2 class="text-lg font-semibold text-primary"><%= t("zakat.result.items") %></h2>
+      <ul class="space-y-2">
+        <% @result.fetch(:items).each do |item| %>
+          <li class="rounded-lg border border-primary p-3">
+            <strong><bdi><%= item.fetch(:label) %></bdi></strong>
+            <% if item[:eligible_amount] %>
+              <bdi dir="ltr"><%= item.fetch(:eligible_amount) %> <%= currency %></bdi>
+            <% end %>
+            <% if item[:original_amount] && item[:original_currency] != currency %>
+              <bdi dir="ltr">(<%= item.fetch(:original_amount) %> <%= item.fetch(:original_currency) %>)</bdi>
+            <% end %>
+            <% item.fetch(:reason_codes).each do |reason| %>
+              <p class="text-sm text-secondary"><%= t("zakat.result.reasons.#{reason}", default: t("zakat.result.reasons.review")) %></p>
+            <% end %>
+            <% if item[:balance_date] %>
+              <p class="text-sm text-secondary"><%= t(@demo ? "zakat.demo.source" : "zakat.review.source") %> <bdi dir="ltr"><%= item.fetch(:balance_date) %></bdi></p>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+  <% if @result.fetch(:exchange_rates).any? %>
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-primary"><%= t("zakat.result.exchange_rates") %></h2>
+      <% @result.fetch(:exchange_rates).each do |rate| %>
+        <p class="text-sm text-secondary">
+          <bdi dir="ltr">1 <%= rate.fetch(:from_currency) %> = <%= rate.fetch(:rate) %> <%= rate.fetch(:to_currency) %> · <%= rate.fetch(:as_of) %></bdi>
+          <%= t("zakat.result.source", source: rate.fetch(:source_id)) %>
+        </p>
+      <% end %>
+    </section>
+  <% end %>
+  <% if @result.fetch(:reference_ids).include?("cash_policy_v1") %>
+    <%= render DS::Link.new(text: t("zakat.result.policy_source"),
+          href: "https://github.com/anasjaidi2/sure/blob/fa0b4047/docs/zakat/cash-policy-v1.md", variant: "default") %>
+  <% end %>
+</div>

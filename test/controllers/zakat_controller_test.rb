@@ -61,6 +61,58 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Sure daily balance"
   end
 
+  test "links the Arabic review to an explicit result example and preserves the assessment context" do
+    sign_in @user
+    context = { locale: "ar", assessment_date: @date, policy_id: @policy, demo: "1" }
+
+    get review_zakat_url, params: context
+    assert_select "a[href=?]", result_zakat_path(context)
+
+    get result_zakat_url, params: context
+    assert_response :success
+    assert_select "[dir=rtl][lang=ar] h1", "نتيجة الزكاة"
+    assert_select "[data-zakat-amount]", "800.00 ILS"
+    assert_select "a[href=?]", review_zakat_path(context)
+    assert_includes response.body, "أمثلة توضيحية ثابتة"
+  end
+
+  test "result examples distinguish a confirmed zero from withheld totals" do
+    sign_in @user
+    context = { locale: "en", assessment_date: @date, demo: "1" }
+
+    get result_zakat_url, params: context.merge(demo_case: "calculated_after_correction")
+    assert_select "[data-zakat-amount]", "700.00 ILS"
+
+    get result_zakat_url, params: context.merge(demo_case: "not_due")
+    assert_select "[data-zakat-amount]", "0.00 ILS"
+
+    get result_zakat_url, params: context.merge(demo_case: "missing_exchange_rate")
+    assert_select "[data-zakat-amount]", count: 0
+    assert_includes response.body, "A dated exchange rate is missing"
+
+    get result_zakat_url, params: context.merge(demo_case: "needs_debt_review")
+    assert_select "[data-zakat-amount]", count: 0
+    assert_includes response.body, "Confirm whether a debt affects the assessment"
+
+    get result_zakat_url, params: context.merge(demo_case: "updating")
+    assert_select "[data-zakat-amount]", count: 0
+    assert_select "[role=status]", text: /Sure is updating balances/
+  end
+
+  test "the Sure result with missing evidence does not borrow the demo total" do
+    sign_in @user
+    account = accounts(:depository)
+
+    get result_zakat_url, params: { locale: "en", assessment_date: @date, account_ids: [ account.id ],
+      demo_case: "calculated", attestation: { no_material_debt: "true" }, silver_prices: "5", display_amount: "800.00" }
+
+    assert_response :success
+    assert_select "[data-zakat-amount]", count: 0
+    assert_includes response.body, "A confirmed result requires verified ownership shares"
+    assert_not_includes response.body, "Demo result examples"
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+  end
+
   test "rejects account IDs outside the viewer's scope on both routes" do
     viewer = users(:empty)
     enable_preview(viewer)
@@ -68,6 +120,10 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     other_account = accounts(:depository)
 
     get review_zakat_url, params: { account_ids: [ other_account.id ] }
+    assert_response :not_found
+    assert_not_includes response.body, other_account.name
+
+    get result_zakat_url, params: { account_ids: [ other_account.id ] }
     assert_response :not_found
     assert_not_includes response.body, other_account.name
 
@@ -109,6 +165,46 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test "explains the confirmed property purpose and avoids adding rent to the cash balance" do
+    sign_in @user
+    property = accounts(:property)
+    cash = accounts(:depository)
+    cash.balances.create!(date: @date, currency: cash.currency, balance: 800, start_cash_balance: 800)
+    details = { acquisition: "purchase", acquired_on: "2024-01-01", purpose_since: "2024-01-01",
+      ownership_percent: "100" }
+    cases = {
+      "personal_residence" => "The personal residence is excluded from this assessment.",
+      "rental" => "Eligible rent already reflected in cash is counted there once.",
+      "resale" => "Property purchased for resale needs a separate trade assessment."
+    }
+
+    cases.each do |purpose, explanation|
+      post confirm_review_zakat_url, params: { locale: "en", assessment_date: @date,
+        account_ids: [ property.id, cash.id ], asset_reviews: { property.id => details.merge(purpose:) } }
+      assert_response :success
+      assert_includes response.body, explanation
+      assert_includes response.body, Money.new(800, cash.currency).format
+    end
+
+    post confirm_review_zakat_url, params: { locale: "en", assessment_date: @date, account_ids: [ property.id ],
+      asset_reviews: { property.id => details.merge(purpose: "resale", acquisition: "inheritance") } }
+    assert_response :success
+    assert_includes response.body, "requires a review of how and when it was acquired."
+  end
+
+  test "rejects property evidence that takes effect before acquisition or after the assessment" do
+    sign_in @user
+    property = accounts(:property)
+
+    %w[2023-12-31 2026-12-05].each do |purpose_since|
+      post confirm_review_zakat_url, params: { assessment_date: @date, asset_reviews: {
+        property.id => { purpose: "rental", acquired_on: "2024-01-01", acquisition: "purchase",
+          purpose_since:, ownership_percent: "50" }
+      } }
+      assert_response :unprocessable_entity
+    end
+  end
+
   test "rejects unavailable policy and invalid assessment date" do
     sign_in @user
 
@@ -127,6 +223,48 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get review_zakat_url, params: { locale: "ar" }
     assert_response :success
     assert_includes response.body, "لا توجد أموال للمراجعة"
+  end
+
+  test "returns 404 for a shared account without verified assessment ownership" do
+    viewer = users(:family_member)
+    enable_preview(viewer)
+    sign_in viewer
+    request = { assessment_date: @date, account_ids: [ accounts(:depository).id ] }
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      get result_zakat_url, params: request
+      assert_response :not_found
+      post publish_result_zakat_url, params: request
+      assert_response :not_found
+    end
+  end
+
+  test "reading a complete result does not publish and an explicit retry is idempotent" do
+    sign_in @user
+    request = { locale: "en", assessment_date: @date, account_ids: [ accounts(:depository).id ] }
+    fixture = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read)
+      .fetch("cases").fetch("calculated").deep_symbolize_keys
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
+      fixture.merge(processing_state: :ready, assessment_status: :calculated)
+    )
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      get result_zakat_url, params: request
+      assert_response :success
+      assert_select "form[action=?][method=post]", publish_result_zakat_path(request.merge(policy_id: @policy))
+    end
+
+    assert_difference "Zakat::AssessmentRevision.count", 1 do
+      post publish_result_zakat_url, params: request
+      assert_response :see_other
+    end
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      post publish_result_zakat_url, params: request
+      assert_response :see_other
+      follow_redirect!
+      assert_response :success
+    end
   end
 
   private

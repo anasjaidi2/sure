@@ -6,9 +6,9 @@ class Zakat::AssessmentRevision < ApplicationRecord
 
   belongs_to :user
 
-  # The caller holds the user's row lock across the read and publication.
+  # Publication holds the user's row lock across the read and write.
   # Store totals only, with a key that binds comparisons to the current scope.
-  def self.comparison_for(user:, family:, result:)
+  def self.comparison_for(user:, family:, result:, publish:)
     return unless result[:processing_state] == :ready
     return unless %i[calculated not_due].include?(result[:assessment_status])
 
@@ -20,9 +20,16 @@ class Zakat::AssessmentRevision < ApplicationRecord
     ]
     key = Digest::SHA256.hexdigest(JSON.generate(identity))
     history = where(user: user, assessment_key: key)
-    revision = history.find_or_create_by!(snapshot_revision: result.fetch(:snapshot).fetch(:revision)) do |record|
-      record.amount = BigDecimal(result.fetch(:amount))
+    snapshot = result.fetch(:snapshot).fetch(:revision)
+    revision = if publish
+      history.find_or_create_by!(snapshot_revision: snapshot) do |record|
+        record.amount = BigDecimal(result.fetch(:amount))
+      end
+    else
+      history.find_by(snapshot_revision: snapshot)
     end
+    return unless revision
+
     previous = history.where(id: ...revision.id).order(id: :desc).first
     return unless previous && previous.amount != revision.amount
 

@@ -1,9 +1,13 @@
 class Zakat::AssessmentReview
   POLICY_ID = "cash_hanafi_silver_595_v1".freeze
   ACCOUNT_TYPES = %w[Depository Property].freeze
-  PROPERTY_PURPOSES = %w[personal_residence rental resale mixed unsure].freeze
+  PURPOSE_KINDS = { "personal_residence" => :home, "rental" => :rent, "resale" => :resale,
+    "mixed" => :mixed, "unsure" => :unsure }.freeze
+  PROPERTY_PURPOSES = PURPOSE_KINDS.keys.freeze
+  ACQUISITIONS = %w[purchase inheritance other].freeze
 
-  Item = Struct.new(:id, :label, :property, :amount, :currency, :balance_date, :editable, :purpose, :ownership_share, keyword_init: true) do
+  Item = Struct.new(:id, :label, :property, :amount, :currency, :balance_date, :editable, :purpose, :ownership_share,
+    :acquired_on, :acquisition, :purpose_since, :property_reason, keyword_init: true) do
     def share_percent
       return unless ownership_share
 
@@ -49,15 +53,44 @@ class Zakat::AssessmentReview
         raise InvalidDetails
       end
 
-      [ item, purpose, (BigDecimal(share) / 100 if share) ]
+      share = BigDecimal(share) / 100 if share
+      [ item, { purpose:, ownership_share: share }.merge(property_details(item, fields, purpose, share)) ]
     end
-    changes.each do |item, purpose, share|
-      item.purpose = purpose
-      item.ownership_share = share
+    changes.each do |item, attributes|
+      attributes.each { |key, value| item[key] = value }
     end
   end
 
   private
+    def property_details(item, fields, purpose, share)
+      acquisition = fields[:acquisition].presence
+      acquired_on = review_date(fields[:acquired_on])
+      purpose_since = review_date(fields[:purpose_since])
+      return {} unless item.property || acquisition || acquired_on || purpose_since
+
+      raise InvalidDetails unless item.property && (acquisition.nil? || ACQUISITIONS.include?(acquisition))
+      raise InvalidDetails if acquired_on && purpose_since && purpose_since < acquired_on
+
+      purposes = []
+      purposes << Zakat::PropertyClassification::Purpose.new(purpose_since, PURPOSE_KINDS.fetch(purpose)) if purpose && purpose_since
+      classification = Zakat::PropertyClassification.call(as_of: date, acquired_on:, acquisition: acquisition&.to_sym,
+        ownership_share: share, purposes:)
+
+      { acquired_on:, acquisition:, purpose_since:, property_reason: classification.reason }
+    end
+
+    def review_date(value)
+      return if value.blank?
+      raise InvalidDetails unless value.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+
+      parsed = Date.iso8601(value)
+      raise InvalidDetails unless parsed <= date
+
+      parsed
+    rescue Date::Error
+      raise InvalidDetails
+    end
+
     def valid_share?(share)
       share.is_a?(String) && share.bytesize <= 24 && share.match?(/\A\d+(\.\d+)?\z/) && BigDecimal(share) <= 100
     end

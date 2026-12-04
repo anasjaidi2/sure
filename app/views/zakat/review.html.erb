@@ -37,4 +37,7 @@
       <% end %>
     <% end %>
   <% end %>
+  <% if !@demo || @review.date == @review.example_date %>
+    <%= render DS::Link.new(text: t("zakat.result.open"), href: result_zakat_path(@review_params), variant: "primary") %>
+  <% end %>
 </div>

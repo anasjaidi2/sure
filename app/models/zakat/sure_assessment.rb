@@ -1,9 +1,11 @@
 require "digest"
 
 module Zakat
-  # Reads live Sure data and records finalized totals for same-scope comparison.
-  # Silver prices and ownership evidence come from trusted server code.
+  # Reads current Sure data on demand, without writing or publishing a cached
+  # result. Silver prices and ownership evidence come from trusted server code.
   class SureAssessment
+    class UnavailableAccountSelection < ArgumentError; end
+
     def initialize(request:, assessment_id:, verified_shares:, silver_prices:,
                    precision:, eligible_owner:, total_loss_status:, property_evidence: {})
       @request = request
@@ -21,14 +23,21 @@ module Zakat
       raise ArgumentError, "Assessment unavailable" unless Current.user && Current.family
       raise ArgumentError, "Unsupported zakat policy" unless @request.fetch(:policy_id) == CashAssessment::POLICY
 
+      evaluate(Current.user, Current.family, publish: false)
+    end
+
+    def publish
       user = Current.user
       family = Current.family
-      user.with_lock { evaluate(user, family) }
+      raise ArgumentError, "Assessment unavailable" unless user && family
+      raise ArgumentError, "Unsupported zakat policy" unless @request.fetch(:policy_id) == CashAssessment::POLICY
+
+      user.with_lock { evaluate(user, family, publish: true) }
     end
 
     private
 
-      def evaluate(user, family)
+      def evaluate(user, family, publish:)
         date = Date.iso8601(@request.fetch(:assessment_date))
         start_date = @request.dig(:attestation, :hawl_started_on)
         from = start_date ? [ Date.iso8601(start_date), date ].min : date
@@ -43,7 +52,7 @@ module Zakat
             ownership_share: history.ownership_share, balances: history.source_rows } ]
         end
         if selected_ids
-          raise ArgumentError, "Account selection unavailable" unless (selected_ids - accounts.keys - properties.keys).empty?
+          raise UnavailableAccountSelection unless (selected_ids - accounts.keys - properties.keys).empty?
 
           accounts = accounts.slice(*selected_ids)
         end
@@ -59,7 +68,7 @@ module Zakat
 
         return assessment({}, {}, nil).pending(:updating) unless before == after
 
-        result.merge(comparison: AssessmentRevision.comparison_for(user:, family:, result:))
+        result.merge(comparison: AssessmentRevision.comparison_for(user:, family:, result:, publish:))
       end
 
       def assessment(accounts, rates, snapshot, properties: {})
@@ -93,7 +102,7 @@ module Zakat
           account.owner_id == Current.user.id || @verified_shares.key?([ Current.user.id, account.id ])
         end
         if selected_ids && !(selected_ids - accounts.map(&:id) - properties.keys).empty?
-          raise ArgumentError, "Account selection unavailable"
+          raise UnavailableAccountSelection
         end
 
         # Imports queue a family sync before it fans out to account syncs.

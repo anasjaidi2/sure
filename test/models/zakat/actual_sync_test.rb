@@ -8,7 +8,7 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
       assert_equal :updating, assess.call[:processing_state]
       SyncJob.perform_now(sync)
       assert sync.reload.completed?
-      initial = assess.call
+      initial = assess.call(publish: true)
       assert_equal "800.00", initial[:display_amount]
       assert_nil initial[:comparison]
 
@@ -20,11 +20,12 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
       SyncJob.perform_now(deletion)
       assert deletion.reload.completed?
       assert_difference "Zakat::AssessmentRevision.count", 1 do
-        corrected = assess.call
+        corrected = assess.call(publish: true)
         assert_equal "700.00", corrected[:display_amount]
         assert_equal initial.dig(:snapshot, :revision), corrected.dig(:comparison, :previous_revision)
         assert_equal BigDecimal("-100"), BigDecimal(corrected.dig(:comparison, :delta_amount))
         assert_no_difference "Zakat::AssessmentRevision.count" do
+          assert_equal corrected[:comparison], assess.call(publish: true)[:comparison]
           assert_equal corrected[:comparison], assess.call[:comparison]
         end
       end
@@ -181,10 +182,11 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
       request = { assessment_date: as_of.iso8601, time_zone: "Asia/Gaza", base_currency: "ILS",
         policy_id: Zakat::CashAssessment::POLICY, account_ids: [ account.id ],
         attestation: { hawl_started_on: from.iso8601, no_material_debt: true } }
-      assess = -> do
-        Zakat::SureAssessment.new(request:, assessment_id: "sync-test",
+      assess = ->(publish: false) do
+        service = Zakat::SureAssessment.new(request:, assessment_id: "sync-test",
           verified_shares: { [ owner.id, account.id ] => 1 }, silver_prices: prices, precision: 2,
-          eligible_owner: true, total_loss_status: :unknown).call
+          eligible_owner: true, total_loss_status: :unknown)
+        publish ? service.publish : service.call
       end
 
       Account::MarketDataImporter.any_instance.stubs(:import_all)
