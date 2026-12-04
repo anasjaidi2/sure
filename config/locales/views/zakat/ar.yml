@@ -24,6 +24,10 @@ ar:
       empty_title: لا توجد أموال للمراجعة
       empty_description: تعرض النسخة التجريبية الحسابات النقدية والعقارات التي يمكنك الوصول إليها.
       purpose: غرض العقار
+      acquisition: طريقة التملّك
+      acquisition_unknown: اختر طريقة التملّك
+      acquired_on: تاريخ التملّك
+      purpose_since: تاريخ بدء هذا الغرض
       share: حصة الملكية (٪)
       not_provided: اختر الغرض
       read_only: صلاحيتك لهذا الأصل في هذه المراجعة هي العرض فقط.
@@ -35,6 +39,19 @@ ar:
       resale: إعادة البيع
       mixed: استخدام مختلط
       unsure: غير متأكد
+    acquisitions:
+      purchase: شراء
+      inheritance: إرث
+      other: طريقة أخرى
+    property_reasons:
+      primary_residence: المسكن الشخصي مستثنى من هذا التقييم.
+      rental_property_principal: قيمة العقار مستثناة. الأجرة المؤهلة الظاهرة بالفعل في الرصيد النقدي تُحتسب هناك مرة واحدة.
+      trade_candidate: العقار المشترى لإعادة البيع يحتاج تقييمًا مستقلًا لعروض التجارة.
+      resale_requires_review: عقار إعادة البيع يحتاج مراجعة طريقة التملّك وتاريخه.
+      unproven_property_share: أدخل حصة ملكية موجبة لتصنيف العقار.
+      unproven_acquisition: أدخل طريقة التملّك وتاريخه لتصنيف العقار.
+      unproven_purpose: أدخل غرض العقار وتاريخ بدء هذا الغرض لتصنيفه.
+      unsupported_property_purpose: غرض العقار يحتاج مراجعة مستقلة.
     demo:
       open: جرّب باستخدام بيانات العرض
       exit: ارجع إلى حساباتك
@@ -44,4 +61,4 @@ ar:
     errors:
       invalid_policy: اختر سياسة زكاة متاحة.
       invalid_date: أدخل تاريخ تقييم صالحًا.
-      invalid_details: تأكد من غرض العقار وأدخل حصص ملكية بين ٠ و١٠٠.
+      invalid_details: تحقق من غرض العقار وتواريخ التملّك وحصص الملكية بين ٠ و١٠٠.
