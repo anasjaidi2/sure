@@ -1,5 +1,9 @@
 # Repository guidance
 
+## Sidequest project context
+
+- For Sidequest work on this fork, read [the shared project memory](docs/zakat/GLOBAL_MEMORY.md) before starting. Use its canonical `sidequest/zakat` link when your branch predates the file. Record decisions and handoff details there with links to the evidence.
+
 ## Working in the repository
 
 - Read [architecture and conventions](docs/llm-guides/architecture.md) before changing code, and the relevant [task guides](docs/llm-guides/README.md).
