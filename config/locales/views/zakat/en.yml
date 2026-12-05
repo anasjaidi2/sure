@@ -197,8 +197,6 @@ en:
         mixed: Review the use of each part, the date the purpose changed, and your ownership share.
         unpaid: Review the debt type, dates, collectibility and any payment received.
         mortgage: Identify due principal, deferred amounts and interest, then apply an approved deduction policy.
-        trade_shares: Shares purchased for trade
-        trade_fund: Fund or ETF units held for trade
         income: Provide the issuer’s eligible assets or proof of the amount paid for your share and the relevant year.
       fields:
         opening_weight: Metal weight without stones at the start of the hawl (g)
