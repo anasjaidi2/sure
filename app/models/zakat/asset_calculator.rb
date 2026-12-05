@@ -6,6 +6,7 @@ module Zakat
     Result = Data.define(:status, :reason, :basis, :amount, :unit, :rule_ids)
     Scenario = Data.define(:mode, :rule_ids)
     CHOICES = {
+      external_cash: { cash_available: Scenario.new(:cash, %w[R01 R03 R04 R05 R06 R08]) },
       gold: {
         owned_weight: Scenario.new(:gold_weight, %w[R01 R11 R12 R13 R14]),
         owned_value: Scenario.new(:gold_value, %w[R01 R11 R12 R13 R14]),
@@ -59,7 +60,7 @@ module Zakat
     def self.fields(mode, receipt_recorded: nil)
       case mode
       when :gold_weight, :silver_weight then METAL_FIELDS + COMMON_FIELDS
-      when :gold_value, :silver_value, :trade then MONEY_FIELDS + COMMON_FIELDS
+      when :gold_value, :silver_value, :cash, :trade then MONEY_FIELDS + COMMON_FIELDS
       when :receipt
         receipt_recorded == "no" ? [ :receipt_recorded, :received_on ] + MONEY_FIELDS + COMMON_FIELDS : [ :receipt_recorded ]
       else []

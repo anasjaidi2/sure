@@ -20,6 +20,11 @@ class ZakatAssetsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href*='kind=gold']", count: 0
     get calculator_zakat_url, params: { school: "hanafi" }
     assert_select "a[data-turbo-frame='modal'][href*='kind=gold']", 1
+    assert_select "a[data-turbo-frame='modal'][href*='kind=external_cash']", 1
+    get asset_zakat_url, params: { kind: "external_cash", scenario: "cash_available" }
+    assert_response :success
+    assert_select "input[name='assessment[opening_amount]']"
+    assert_select "input[name='assessment[received_on]']", count: 0
   end
 
   test "the selected gold mode asks only its inputs and calculates in the modal" do

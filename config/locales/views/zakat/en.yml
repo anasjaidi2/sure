@@ -141,13 +141,14 @@ en:
       choose_case: Choose the situation that applies.
       change_case: Choose a different situation
       unavailable: Coming later
-      cash: Cash and Sure balances
+      cash: Cash in Sure accounts
       calculate: Calculate Zakat
       continue: Continue
       "yes": Yes
       "no": No
       grams: grams of pure metal
       scope: Separate estimate for the chosen asset using the contemporary proportional Hanafi method. Exclude stones from metal weight and use valuations and prices on the opening date and anniversary.
+      external_cash_scope: Enter available cash outside Sure at the opening and anniversary. Funds already recorded in Sure belong to the connected cash assessment.
       receipt_scope: Include the remaining payment and any other eligible cash in this scope once. If the payment was received during an existing hawl, use the cash actually owned at its start.
       partial_formula: "Eligible basis %{basis} × 2.5%. This result covers this selection. Combining other assets may change the assessment."
       rules: Hanafi research rules
@@ -158,6 +159,7 @@ en:
         shafii: Shafii
         hanbali: Hanbali
       kinds:
+        external_cash: Cash outside Sure
         gold: Gold
         silver: Silver
         vehicle: Vehicle
@@ -167,6 +169,7 @@ en:
         inventory: Trade inventory
         other: Other asset
       cases:
+        cash_available: Cash I own outside my Sure accounts
         owned_weight: Metal I own by weight and purity, including jewelry
         owned_value: Gold I own with a known value
         silver_value: Silver I own with a known value

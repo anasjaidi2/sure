@@ -67,6 +67,12 @@ class ZakatAssetCalculatorTest < ActiveSupport::TestCase
     assert_equal 0, incomplete.amount
   end
 
+  test "cash outside Sure uses dated silver prices without forcing a receipt date" do
+    result = calculate(:external_cash, :cash_available, prices.merge(opening_amount: "8000", closing_amount: "10000"))
+    assert_equal :calculated, result.status
+    assert_equal BigDecimal("250"), result.amount
+  end
+
   test "a payment already in Sure is never added a second time" do
     result = calculate(:vehicle, :sold, receipt_recorded: "yes", closing_amount: "999999")
     assert_equal :represented_in_cash, result.status

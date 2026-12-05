@@ -11,7 +11,8 @@
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <%= render DS::Link.new(text: t("zakat.assets.cash"), href: zakat_path(locale: I18n.locale), variant: "secondary", class: "justify-start py-4") %>
       <% Zakat::AssetCalculator::CHOICES.each_key do |kind| %>
-        <%= render DS::Link.new(text: t("zakat.assets.kinds.#{kind}"), href: asset_zakat_path(kind:, locale: I18n.locale),
+        <% scenario = kind == :external_cash ? :cash_available : nil %>
+        <%= render DS::Link.new(text: t("zakat.assets.kinds.#{kind}"), href: asset_zakat_path(kind:, scenario:, locale: I18n.locale),
               frame: "modal", variant: "secondary", class: "justify-start py-4") %>
       <% end %>
     </div>

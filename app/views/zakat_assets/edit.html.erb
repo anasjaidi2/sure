@@ -30,11 +30,8 @@
         <% end %>
         <% fields = Zakat::AssetCalculator.fields(@scenario.mode, receipt_recorded: @inputs[:receipt_recorded]) %>
         <% if fields.any? && @result&.status != :represented_in_cash %>
-          <% if @scenario.mode == :receipt %>
-            <p class="text-sm text-secondary"><%= t("zakat.assets.receipt_scope") %></p>
-          <% else %>
-            <p class="text-sm text-secondary"><%= t("zakat.assets.scope") %></p>
-          <% end %>
+          <% scope_hint = { receipt: :receipt_scope, cash: :external_cash_scope }.fetch(@scenario.mode, :scope) %>
+          <p class="text-sm text-secondary"><%= t("zakat.assets.#{scope_hint}") %></p>
           <%= styled_form_with scope: :assessment, url: calculate_asset_zakat_path(kind: @asset, scenario: @scenario_key, locale: I18n.locale),
                 class: "space-y-4", data: { turbo_frame: "modal" } do |form| %>
             <%= render "fields", form:, fields: %>
