@@ -18,7 +18,8 @@ class ZakatAssetsController < ApplicationController
     inputs = params[:assessment]
     allowed = Zakat::AssetCalculator.fields(@scenario.mode, receipt_recorded: "no")
     @inputs = inputs.is_a?(ActionController::Parameters) ? inputs.permit(*allowed).to_h.symbolize_keys : {}
-    if @scenario.mode == :receipt && @inputs[:receipt_recorded] == "no" && !@inputs.key?(:started_on)
+    if Zakat::AssetCalculator::RECEIPT_MODES.include?(@scenario.mode) &&
+        @inputs[:receipt_recorded] == "no" && !@inputs.key?(:started_on)
       return render :edit
     end
 

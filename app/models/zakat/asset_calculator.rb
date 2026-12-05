@@ -18,8 +18,8 @@ module Zakat
       },
       vehicle: {
         personal: Scenario.new(:excluded, %w[R17]),
-        work: Scenario.new(:receipt, %w[R17 R19]),
-        rental: Scenario.new(:receipt, %w[R17 R19]),
+        work: Scenario.new(:recurring_receipt, %w[R17 R19]),
+        rental: Scenario.new(:recurring_receipt, %w[R17 R19]),
         sold: Scenario.new(:receipt, %w[R06 R24]),
         sold_trade: Scenario.new(:receipt, %w[R07 R16 R23]),
         trading: Scenario.new(:trade, %w[R01 R07 R16 R18]),
@@ -27,7 +27,7 @@ module Zakat
       },
       property: {
         personal: Scenario.new(:excluded, %w[R17]),
-        rental: Scenario.new(:receipt, %w[R17 R19 R25]),
+        rental: Scenario.new(:recurring_receipt, %w[R17 R19 R25]),
         trading: Scenario.new(:trade, %w[R01 R07 R16 R18]),
         mixed: Scenario.new(:review, %w[R01 R17 R18])
       },
@@ -54,15 +54,18 @@ module Zakat
     COMMON_FIELDS = %i[started_on assessed_on share_percent continuity debt].freeze
     MONEY_FIELDS = %i[opening_amount closing_amount opening_price closing_price price_source].freeze
     METAL_FIELDS = %i[opening_weight closing_weight purity].freeze
-    PRICE_FIELDS = %i[opening_price closing_price price_source].freeze
+    RECEIPT_MODES = %i[receipt recurring_receipt].freeze
     INSTANT_MODES = %i[excluded review unsupported].freeze
 
     def self.fields(mode, receipt_recorded: nil)
       case mode
       when :gold_weight, :silver_weight then METAL_FIELDS + COMMON_FIELDS
       when :gold_value, :silver_value, :cash, :trade then MONEY_FIELDS + COMMON_FIELDS
-      when :receipt
-        receipt_recorded == "no" ? [ :receipt_recorded, :received_on ] + MONEY_FIELDS + COMMON_FIELDS : [ :receipt_recorded ]
+      when *RECEIPT_MODES
+        return [ :receipt_recorded ] unless receipt_recorded == "no"
+
+        receipt_fields = mode == :receipt ? %i[receipt_recorded received_on] : [ :receipt_recorded ]
+        receipt_fields + MONEY_FIELDS + COMMON_FIELDS
       else []
       end
     end
@@ -81,13 +84,9 @@ module Zakat
       return result(:needs_review, :policy_review) if mode == :review
       return result(:unsupported, :policy_unavailable) if mode == :unsupported
 
-      if mode == :receipt
-        case @inputs[:receipt_recorded]
-        when "yes" then return result(:represented_in_cash, :receipt_in_sure)
-        when "no"
-          # An unrecorded receipt uses the cash calculation below.
-        else return result(:incomplete, :receipt_recorded)
-        end
+      if RECEIPT_MODES.include?(mode)
+        return result(:represented_in_cash, :receipt_in_sure) if @inputs[:receipt_recorded] == "yes"
+        return result(:incomplete, :receipt_recorded) unless @inputs[:receipt_recorded] == "no"
       end
 
       date_range = confirmed_cycle

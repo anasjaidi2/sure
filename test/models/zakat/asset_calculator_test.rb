@@ -84,6 +84,13 @@ class ZakatAssetCalculatorTest < ActiveSupport::TestCase
     assert_nil calculate(:vehicle, :sold, inputs.merge(received_on: "2026-12-05")).amount
   end
 
+  test "recurring vehicle income and property rent can use dated retained balances" do
+    inputs = prices.merge(receipt_recorded: "no", opening_amount: "8000", closing_amount: "10000")
+    assert_equal BigDecimal("250"), calculate(:vehicle, :work, inputs).amount
+    assert_equal BigDecimal("250"), calculate(:property, :rental, inputs).amount
+    assert_equal :represented_in_cash, calculate(:vehicle, :rental, receipt_recorded: "yes").status
+  end
+
   test "approved exclusions and unapproved policies remain distinct" do
     assert_equal :excluded, calculate(:vehicle, :personal).status
     assert_equal :excluded, calculate(:property, :personal).status

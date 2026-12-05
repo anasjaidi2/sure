@@ -12,7 +12,9 @@ class ZakatAssetsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_url
 
     sign_in @user
-    get calculator_zakat_url, params: { locale: "ar" }
+    get zakat_url, params: { locale: "ar" }
+    assert_redirected_to calculator_zakat_url(locale: "ar")
+    follow_redirect!
     assert_response :success
     %w[الحنفي المالكي الشافعي الحنبلي].each { |name| assert_includes response.body, name }
 
@@ -21,6 +23,7 @@ class ZakatAssetsControllerTest < ActionDispatch::IntegrationTest
     get calculator_zakat_url, params: { school: "hanafi" }
     assert_select "a[data-turbo-frame='modal'][href*='kind=gold']", 1
     assert_select "a[data-turbo-frame='modal'][href*='kind=external_cash']", 1
+    assert_select "a[href^='/zakat/cash']", 1
     get asset_zakat_url, params: { kind: "external_cash", scenario: "cash_available" }
     assert_response :success
     assert_select "input[name='assessment[opening_amount]']"
@@ -52,10 +55,46 @@ class ZakatAssetsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-asset-zakat-amount]", count: 0
     assert_select "a[data-turbo-frame='_top'][href^='/zakat']", minimum: 1
 
-    post calculate_asset_zakat_url, params: { kind: "vehicle", scenario: "sold",
+    post calculate_asset_zakat_url, params: { kind: "vehicle", scenario: "sold", locale: "ar",
       assessment: { receipt_recorded: "no" } }
     assert_response :success
     assert_select "input[name='assessment[received_on]']"
+    assert_select "label", text: /رصيد النقد المؤهّل/
+    assert_select "label", text: /سعر غرام الفضة الخالصة/
+    assert_includes response.body, "يُستخدم سعر الفضة لتحديد نصاب النقد فقط."
+    assert_not_includes response.body, "سعر غرام الذهب"
+
+    get asset_zakat_url, params: { kind: "gold", scenario: "owned_value", locale: "ar" }
+    assert_response :success
+    assert_select "label", text: /سعر غرام الذهب الخالص/
+    assert_not_includes response.body, "سعر غرام الفضة"
+  end
+
+  test "recurring work and rent ask for cash balances without a single receipt date" do
+    sign_in @user
+    [ [ "vehicle", "work" ], [ "vehicle", "rental" ], [ "property", "rental" ] ].each do |kind, scenario|
+      post calculate_asset_zakat_url, params: { kind:, scenario:, locale: "ar", assessment: { receipt_recorded: "no" } }
+      assert_response :success
+      assert_select "input[name='assessment[received_on]']", count: 0
+      assert_select "input[name='assessment[opening_amount]']"
+      assert_select "label", text: /رصيد النقد المؤهّل/
+      assert_select "label", text: /سعر غرام الفضة الخالصة/
+      assert_not_includes response.body, "سعر غرام الذهب"
+    end
+  end
+
+  test "trade, silver and gold use distinct labels" do
+    sign_in @user
+    get asset_zakat_url, params: { kind: "gold", scenario: "trader", locale: "ar" }
+    assert_response :success
+    assert_select "label", text: /القيمة السوقية للبضاعة/
+    assert_select "label", text: /سعر غرام الفضة الخالصة/
+    assert_select "input[name='assessment[purity]']", count: 0
+
+    get asset_zakat_url, params: { kind: "silver", scenario: "owned_weight", locale: "ar" }
+    assert_response :success
+    assert_select "label", text: /نقاوة الفضة في التاريخين/
+    assert_select "input[name='assessment[opening_price]']", count: 0
   end
 
   test "an unknown asset or a mismatched case cannot select a policy" do

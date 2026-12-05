@@ -147,8 +147,10 @@ en:
       "yes": Yes
       "no": No
       grams: grams of pure metal
-      scope: Separate estimate for the chosen asset using the contemporary proportional Hanafi method. Exclude stones from metal weight and use valuations and prices on the opening date and anniversary.
+      scope: "Estimate for the metal you own. Exclude stones from the weight or value and enter both the opening and anniversary figures."
+      trade_scope: "Enter the market value of your trade assets at the opening and anniversary, in the assessment currency."
       external_cash_scope: Enter available cash outside Sure at the opening and anniversary. Funds already recorded in Sure belong to the connected cash assessment.
+      cash_nisab_hint: "The silver price sets the cash nisab threshold."
       receipt_scope: Include the remaining payment and any other eligible cash in this scope once. If the payment was received during an existing hawl, use the cash actually owned at its start.
       partial_formula: "Eligible basis %{basis} × 2.5%. This result covers this selection. Combining other assets may change the assessment."
       rules: Hanafi research rules
@@ -198,15 +200,28 @@ en:
         unpaid: Review the debt type, dates, collectibility and any payment received.
         mortgage: Identify due principal, deferred amounts and interest, then apply an approved deduction policy.
         income: Provide the issuer’s eligible assets or proof of the amount paid for your share and the relevant year.
+      metals:
+        gold: "pure gold"
+        silver: "pure silver"
+      basis_fields:
+        cash:
+          opening_amount: "Eligible cash balance at the start of the hawl (%{currency})"
+          closing_amount: "Eligible cash remaining at the anniversary (%{currency})"
+        trade:
+          opening_amount: "Market value of trade assets at the start of the hawl (%{currency})"
+          closing_amount: "Market value of trade assets at the anniversary (%{currency})"
+        metal:
+          opening_amount: "Value of %{metal} at the start of the hawl (%{currency})"
+          closing_amount: "Value of %{metal} at the anniversary (%{currency})"
+      purity_fields:
+        gold_weight: "Gold karat on both dates (out of 24)"
+        silver_weight: "Silver purity on both dates (out of 1,000)"
       fields:
         opening_weight: Metal weight without stones at the start of the hawl (g)
         closing_weight: Metal weight without stones at the anniversary (g)
-        purity: Same purity at both dates (gold out of 24, silver out of 1,000)
-        opening_amount: Value at the start of the hawl in the assessment currency
-        closing_amount: Value at the anniversary in the assessment currency
-        opening_price: Pure metal price per gram at the start (gold for gold, silver for cash and trade)
-        closing_price: Pure metal price per gram at the anniversary (gold for gold, silver for cash and trade)
-        price_source: Source for the two dated quotes
+        opening_price: "Price per gram of %{metal} at the start of the hawl"
+        closing_price: "Price per gram of %{metal} at the anniversary"
+        price_source: "Source for the dated %{metal} prices"
         started_on: Date the hawl began
         assessed_on: Assessment date
         received_on: Date payment was received
@@ -236,9 +251,9 @@ en:
         purity: Enter the verified metal purity.
         opening_amount: Enter the documented opening value.
         closing_amount: Enter the documented value at the anniversary.
-        opening_price: Enter the opening pure metal price per gram.
-        closing_price: Enter the anniversary pure metal price per gram.
-        price_source: Enter the source for the two dated quotes.
+        opening_price: "Enter the price per gram of %{metal} at the start of the hawl."
+        closing_price: "Enter the price per gram of %{metal} at the anniversary."
+        price_source: "Enter the source for %{metal} prices on both dates."
         opening_below_nisab: This asset alone did not meet the opening nisab. Check other eligible assets or the date it was first reached.
         combined_nisab_review: This asset alone is below the closing nisab. Review the rules for combining assets before confirming an amount or zero.
         eligible_basis: An estimate was calculated for this part of your wealth.

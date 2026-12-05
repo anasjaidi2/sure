@@ -9,7 +9,6 @@ class ZakatAssetsTest < ApplicationSystemTestCase
       page.current_window.resize_to(390, 844)
 
       visit zakat_path(locale: "ar")
-      click_link "حاسبة الزكاة حسب نوع المال"
       %w[الحنفي المالكي الشافعي الحنبلي].each { |school| assert_text school }
       click_link "الحنفي"
       click_link "الذهب"
@@ -21,7 +20,7 @@ class ZakatAssetsTest < ApplicationSystemTestCase
         assert_no_field "القيمة في بداية الحول بعملة التقييم"
         fill_in "وزن المعدن دون الأحجار عند بداية الحول (غ)", with: "120"
         fill_in "وزن المعدن دون الأحجار عند تمام الحول (غ)", with: "120"
-        fill_in "العيار نفسه في التاريخين (ذهب من ٢٤، فضة من ١٠٠٠)", with: "18"
+        fill_in "عيار الذهب في التاريخين (من ٢٤)", with: "18"
         fill_in "تاريخ بداية الحول", with: Date.new(2025, 12, 14)
         fill_in "تاريخ الاحتساب", with: Date.new(2026, 12, 4)
         fill_in "حصتك المملوكة في التاريخين (٪)", with: "100"

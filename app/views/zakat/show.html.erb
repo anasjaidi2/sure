@@ -38,7 +38,7 @@
   </section>
 
   <% if @demo %>
-    <%= render DS::Link.new(text: t("zakat.demo.exit"), href: zakat_path(locale: @review_params[:locale]), variant: "secondary") %>
+    <%= render DS::Link.new(text: t("zakat.demo.exit"), href: cash_zakat_path(locale: @review_params[:locale]), variant: "secondary") %>
   <% elsif @demo_available %>
     <%= render DS::Link.new(text: t("zakat.demo.open"), href: zakat_path(demo: "1", locale: @review_params[:locale]), variant: "secondary") %>
   <% end %>
