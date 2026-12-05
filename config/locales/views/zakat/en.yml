@@ -1,6 +1,16 @@
 ---
 en:
   zakat:
+    result_explanation:
+      duplicate_entry_removed: The result decreased after a duplicate entry was removed.
+      cause_unknown: The reason for the change has not been verified.
+      unavailable: The two results cannot be compared.
+      updating: The assessment is being updated. Check again after synchronization.
+    explanation:
+      title: Why did your Zakat change?
+      back: Back to the Zakat result
+      delta: Change
+      reference: "Documented rule: %{reference}"
     navigation: Zakat
     preview: Preview
     policy: Hanafi cash · silver nisab
@@ -42,13 +52,16 @@ en:
       confirmed: Review details confirmed for this screen. Your Sure accounts are unchanged.
     result:
       publish: "Save assessment revision"
+      revision_changed: "The assessment changed. Review the current result before saving."
       revision_delta: "Change from previous saved revision"
+      why_changed: Why did it change?
       title: Zakat result
       open: View Zakat result
       back: Back to asset review
       retry: Check again
       demo_notice: "Demo data. These fixed examples illustrate the result screen. Switching examples does not change your accounts."
       demo_cases: Demo result examples
+      demo_cash_evidence: "Demo calculation. Sure reads this account's daily balances and uses synthetic silver prices and eligibility evidence."
       version: "Version %{version}"
       basis: Eligible cash
       formula: "Formula: eligible cash × %{rate}"

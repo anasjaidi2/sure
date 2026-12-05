@@ -7,7 +7,7 @@ module Zakat
     class UnavailableAccountSelection < ArgumentError; end
 
     def initialize(request:, assessment_id:, verified_shares:, silver_prices:,
-                   precision:, eligible_owner:, total_loss_status:, property_evidence: {})
+                   precision:, eligible_owner:, total_loss_status:, property_evidence: {}, demo_cash_evidence: false)
       @request = request
       @assessment_id = assessment_id
       @verified_shares = verified_shares
@@ -15,6 +15,7 @@ module Zakat
       @precision = precision
       @eligible_owner = eligible_owner
       @total_loss_status = total_loss_status
+      @demo_cash_evidence = demo_cash_evidence
       # Server-verified evidence keyed by [user_id, account_id], like cash shares.
       @property_evidence = property_evidence
     end
@@ -26,18 +27,18 @@ module Zakat
       evaluate(Current.user, Current.family, publish: false)
     end
 
-    def publish
+    def publish(expected_revision: nil)
       user = Current.user
       family = Current.family
       raise ArgumentError, "Assessment unavailable" unless user && family
       raise ArgumentError, "Unsupported zakat policy" unless @request.fetch(:policy_id) == CashAssessment::POLICY
 
-      user.with_lock { evaluate(user, family, publish: true) }
+      user.with_lock { evaluate(user, family, publish: true, expected_revision:) }
     end
 
     private
 
-      def evaluate(user, family, publish:)
+      def evaluate(user, family, publish:, expected_revision: nil)
         date = Date.iso8601(@request.fetch(:assessment_date))
         start_date = @request.dig(:attestation, :hawl_started_on)
         from = start_date ? [ Date.iso8601(start_date), date ].min : date
@@ -69,6 +70,7 @@ module Zakat
         snapshot_inputs << :transfer_in_transit if in_transit
         revision = Digest::SHA256.hexdigest(snapshot_inputs.map(&:inspect).join("\n"))
         snapshot = { revision:, captured_at: Time.current.utc.iso8601, source: "sure" }
+        snapshot[:evidence_source] = "demo" if @demo_cash_evidence
         result = assessment(accounts, rates, snapshot, properties:, in_transit:).call
         after = sync_signature(selected_ids, properties_for(selected_ids))
 
@@ -76,6 +78,7 @@ module Zakat
         return assessment({}, {}, nil).pending(:updating) if in_transit !=
           TransferEvidence.in_transit_during?(authorized_owned_account_ids: owned_ids, from:, through:)
 
+        publish = publish && (expected_revision.nil? || expected_revision == result.dig(:snapshot, :revision))
         result.merge(comparison: AssessmentRevision.comparison_for(user:, family:, result:, publish:))
       end
 

@@ -152,7 +152,8 @@ module Zakat
 
         { date: date.iso8601, amount: decimal(price.per_gram * CashAssessment::SILVER_GRAMS),
           silver_grams: CashAssessment::SILVER_GRAMS.to_s, price_per_gram: decimal(price.per_gram),
-          source: { id: price.source, kind: @snapshot.fetch(:source) == "demo" ? :demo : :recorded, as_of: date.iso8601 } }
+          source: { id: price.source, kind: @snapshot.values_at(:source, :evidence_source).include?("demo") ? :demo : :recorded,
+            as_of: date.iso8601 } }
       end
 
       def convert_history(account, start, close)

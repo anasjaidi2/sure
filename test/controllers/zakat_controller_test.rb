@@ -46,7 +46,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "shows the exact daily cash snapshot and distinguishes a missing day" do
     sign_in @user
     account = accounts(:depository)
-    account.balances.create!(date: @date, currency: account.currency, balance: 10, start_cash_balance: 10)
+    account.balances.find_or_initialize_by(date: @date, currency: account.currency).update!(balance: 10, start_cash_balance: 10)
 
     get review_zakat_url, params: { locale: "en", assessment_date: @date, account_ids: [ account.id ] }
     assert_response :success
@@ -192,6 +192,69 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "User-reported closing balance for review"
   end
 
+  test "calculates a labeled demo outcome using Sure balances and matching server evidence" do
+    sign_in @user
+    family = @user.family
+    family.update!(currency: "ILS")
+    account = family.accounts.create!(name: "Demo cash", currency: "ILS", balance: 32_000,
+      owner: @user, accountable: Depository.new)
+    start = Date.new(2025, 12, 14)
+    finish = Zakat::CivilHijri.anniversary(start)
+    travel_to(finish.noon)
+    Account::MarketDataImporter.any_instance.stubs(:import_all)
+    account.entries.create!(date: start, name: "Opening", amount: 28_000, currency: "ILS",
+      entryable: Valuation.new(kind: "opening_anchor"))
+    account.entries.create!(date: finish, name: "Closing", amount: 0, currency: "ILS", entryable: Transaction.new)
+    receipt = account.entries.create!(date: start + 30, name: "Duplicate receipt", amount: -4_000,
+      currency: "ILS", entryable: Transaction.new)
+    receipt.sync_account_later
+    SyncJob.perform_now(account.syncs.incomplete.sole)
+    evidence = { user_id: @user.id, family_id: family.id, assessment_date: finish.iso8601, currency: "ILS",
+      ownership_shares: { account.id => "1" }, hawl_started_on: start.iso8601, no_material_debt: true,
+      no_total_loss_during_hawl: true, silver_prices_per_gram: { start.iso8601 => "5", finish.iso8601 => "5" } }
+    request = { locale: "en", assessment_date: finish.iso8601, account_ids: [ account.id ] }
+
+    with_cash_evidence(evidence) do |file|
+      get result_zakat_url, params: request
+      assert_response :success
+      assert_select "[data-zakat-amount]", "800.00 ILS"
+      assert_includes response.body, "synthetic silver prices and eligibility evidence"
+      assert_includes response.body, "zakat-demo-silver"
+      assert_not_includes response.body, "Demo result examples"
+
+      travel 1.second
+      receipt.destroy!
+      receipt.sync_account_later
+      get result_zakat_url, params: request
+      assert_select "[data-zakat-amount]", count: 0
+      assert_includes response.body, "Sure is updating balances"
+
+      SyncJob.perform_now(account.syncs.incomplete.sole)
+      get result_zakat_url, params: request
+      assert_select "[data-zakat-amount]", "700.00 ILS"
+
+      evidence[:silver_prices_per_gram].delete(finish.iso8601)
+      File.write(file.path, evidence.to_json)
+      get result_zakat_url, params: request
+      assert_select "[data-zakat-amount]", count: 0
+      assert_includes response.body, I18n.t("zakat.result.reasons.missing_silver_price", locale: :en)
+
+      evidence[:silver_prices_per_gram][finish.iso8601] = "5"
+      File.write(file.path, evidence.to_json)
+      get result_zakat_url, params: request.except(:account_ids)
+      assert_select "[data-zakat-amount]", count: 0
+      assert_not_includes response.body, "zakat-demo-silver"
+
+      viewer = users(:family_member)
+      enable_preview(viewer)
+      account.account_shares.find_or_initialize_by(user: viewer).update!(permission: "read_only")
+      sign_in viewer
+      get result_zakat_url, params: request
+      assert_response :not_found
+      assert_not_includes response.body, "zakat-demo-silver"
+    end
+  end
+
   test "rejects account IDs outside the viewer's scope on both routes" do
     viewer = users(:empty)
     enable_preview(viewer)
@@ -248,7 +311,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     sign_in @user
     property = accounts(:property)
     cash = accounts(:depository)
-    cash.balances.create!(date: @date, currency: cash.currency, balance: 800, start_cash_balance: 800)
+    cash.balances.find_or_initialize_by(date: @date, currency: cash.currency).update!(balance: 800, start_cash_balance: 800)
     details = { acquisition: "purchase", acquired_on: "2024-01-01", purpose_since: "2024-01-01",
       ownership_percent: "100" }
     cases = {
@@ -323,30 +386,137 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     request = { locale: "en", assessment_date: @date, account_ids: [ accounts(:depository).id ] }
     fixture = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read)
       .fetch("cases").fetch("calculated").deep_symbolize_keys
-    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
-      fixture.merge(processing_state: :ready, assessment_status: :calculated)
-    )
+    initial = fixture.merge(processing_state: :ready, assessment_status: :calculated,
+      snapshot: fixture.fetch(:snapshot).merge(source: "sure"))
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(initial)
+    first_revision = initial.dig(:snapshot, :revision)
 
     assert_no_difference "Zakat::AssessmentRevision.count" do
       get result_zakat_url, params: request
       assert_response :success
-      assert_select "form[action=?][method=post]", publish_result_zakat_path(request.merge(policy_id: @policy))
+      assert_select "form[action=?][method=post]", publish_result_zakat_path(request.merge(policy_id: @policy)) do
+        assert_select "input[type=hidden][name=snapshot_revision][value=?]", first_revision
+      end
     end
 
     assert_difference "Zakat::AssessmentRevision.count", 1 do
-      post publish_result_zakat_url, params: request
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
       assert_response :see_other
     end
 
     assert_no_difference "Zakat::AssessmentRevision.count" do
-      post publish_result_zakat_url, params: request
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
       assert_response :see_other
       follow_redirect!
       assert_response :success
     end
+
+    corrected = initial.merge(amount: "700.0000", display_amount: "700.00",
+      snapshot: initial.fetch(:snapshot).merge(revision: "newer-revision"))
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(corrected)
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
+      assert_response :see_other
+      assert_equal "The assessment changed. Review the current result before saving.", flash[:alert]
+      follow_redirect!
+      assert_select "[data-zakat-amount]", "700.00 ILS"
+    end
+
+    assert_difference "Zakat::AssessmentRevision.count", 1 do
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: corrected.dig(:snapshot, :revision))
+      assert_response :see_other
+      follow_redirect!
+      assert_select "bdi", "800.0 → 700.00 ILS"
+      assert_select "bdi", "(-100.0 ILS)"
+    end
+  end
+
+  test "explains the demo correction from 800 to 700 in both languages" do
+    sign_in @user
+    context = { locale: "en", assessment_date: @date, demo: "1" }
+
+    get explanation_zakat_url, params: context.merge(demo_case: "calculated_after_correction")
+    assert_response :success
+    assert_select "[data-zakat-explanation]", "800.00 → 700.00 ILS"
+    assert_includes response.body, "duplicate entry was removed"
+    assert_select "a[href=?]", result_zakat_path(context.merge(demo_case: "calculated_after_correction", policy_id: @policy))
+    assert_includes response.headers.fetch("Cache-Control"), "no-store"
+
+    get explanation_zakat_url, params: context.merge(demo_case: "calculated_after_correction", locale: "ar")
+    assert_response :success
+    assert_select "[dir=rtl][lang=ar] h1", "ليش تغيّرت زكاتي؟"
+    assert_select "[data-zakat-explanation]", "800.00 → 700.00 ILS"
+    assert_includes response.body, "حذف قيد مكرر"
+  end
+
+  test "withholds the explanation when the two results cannot be compared" do
+    sign_in @user
+    context = { locale: "en", assessment_date: @date, demo: "1" }
+
+    get explanation_zakat_url, params: context.merge(demo_case: "not_due")
+    assert_response :success
+    assert_includes response.body, "cannot be compared"
+    assert_select "[data-zakat-explanation]", count: 0
+
+    get explanation_zakat_url, params: context.merge(demo_case: "updating")
+    assert_response :success
+    assert_includes response.body, "cannot be compared"
+  end
+
+  test "explains a saved revision change without inventing a verified cause" do
+    sign_in @user
+    request = { locale: "en", assessment_date: @date, account_ids: [ accounts(:depository).id ] }
+    fixture = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read)
+      .fetch("cases").fetch("calculated").deep_symbolize_keys
+    corrected = fixture.merge(
+      snapshot: fixture.fetch(:snapshot).merge(revision: "demo-revision-b"),
+      amount: "700.0000", eligible_amount: "700.0000"
+    )
+
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
+      fixture.merge(processing_state: :ready, assessment_status: :calculated)
+    )
+    post publish_result_zakat_url, params: request.merge(snapshot_revision: fixture.dig(:snapshot, :revision))
+    assert_response :see_other
+
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
+      corrected.merge(processing_state: :ready, assessment_status: :calculated)
+    )
+    post publish_result_zakat_url, params: request.merge(snapshot_revision: corrected.dig(:snapshot, :revision))
+    assert_response :see_other
+
+    get explanation_zakat_url, params: request
+    assert_response :success
+    assert_select "[data-zakat-explanation]", "800.00 → 700.00 ILS"
+    assert_includes response.body, "has not been verified"
+    assert_not_includes response.body, "duplicate"
+  end
+
+  test "returns 404 for an explanation outside the viewer's scope" do
+    viewer = users(:empty)
+    enable_preview(viewer)
+    sign_in viewer
+
+    get explanation_zakat_url, params: { account_ids: [ accounts(:depository).id ] }
+    assert_response :not_found
+    assert_not_includes response.body, accounts(:depository).name
   end
 
   private
+
+    def with_cash_evidence(evidence)
+      key = "ZAKAT_DEMO_EVIDENCE_FILE"
+      previous = ENV[key]
+      Tempfile.create("zakat-cash-evidence") do |file|
+        File.write(file.path, evidence.to_json)
+        ENV[key] = file.path
+        yield file
+      end
+    ensure
+      ENV[key] = previous
+    end
+
     def enable_preview(user)
       user.update!(preferences: (user.preferences || {}).merge("preview_features_enabled" => true))
     end

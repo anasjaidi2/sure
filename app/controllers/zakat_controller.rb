@@ -22,8 +22,17 @@ class ZakatController < ApplicationController
     raise ActiveRecord::RecordNotFound if @demo
 
     no_store
-    sure_result(publish: true)
-    redirect_to result_zakat_path(@review_params), status: :see_other
+    revision = params[:snapshot_revision].to_s
+    result = sure_result(publish_revision: revision)
+    alert = t("zakat.result.revision_changed") unless result.dig(:snapshot, :revision) == revision
+    redirect_to result_zakat_path(@review_params), status: :see_other, alert: alert
+  rescue Zakat::SureAssessment::UnavailableAccountSelection
+    raise ActiveRecord::RecordNotFound
+  end
+
+  def explanation
+    no_store
+    @explanation = @demo ? demo_explanation : sure_explanation
   rescue Zakat::SureAssessment::UnavailableAccountSelection
     raise ActiveRecord::RecordNotFound
   end
@@ -70,17 +79,67 @@ class ZakatController < ApplicationController
       example.deep_symbolize_keys
     end
 
-    def sure_result(publish: false)
+    def demo_explanation
+      @demo_case = params.fetch(:demo_case, "calculated_after_correction")
+      example = @demo_cases[@demo_case]
+      raise ActiveRecord::RecordNotFound unless example && @review.date == @review.example_date
+
+      current = example.deep_symbolize_keys
+      explain(previous: previous_demo_result(current), current:, scope: "demo")
+    end
+
+    def previous_demo_result(current)
+      revision = current.dig(:comparison, :previous_revision)
+      return unless revision
+
+      @demo_cases.each_value do |candidate|
+        return candidate.deep_symbolize_keys if candidate.dig("snapshot", "revision") == revision
+      end
+      nil
+    end
+
+    def sure_explanation
+      current = sure_result
+      comparison = current[:comparison]
+      return withheld(:updating) if current[:processing_state].to_s.in?(%w[calculating updating])
+      return withheld(:unavailable) unless comparison&.fetch(:previous_revision, nil) && comparison[:previous_amount]
+
+      # The revision key binds the stored amount to the same user, family, scope
+      # and policy, so the shared context can come from the current result.
+      previous = current.slice(:assessment_date, :base_currency, :scope, :policy).merge(
+        processing_state: :ready, assessment_status: current[:assessment_status],
+        amount: comparison.fetch(:previous_amount), snapshot: { revision: comparison.fetch(:previous_revision) }
+      )
+      explain(previous:, current:, scope: "owner")
+    end
+
+    def explain(previous:, current:, scope:)
+      Zakat::ResultExplanation.new(previous:, current:, authorized: true, previous_scope: scope, current_scope: scope).call
+    end
+
+    def withheld(status)
+      Zakat::ResultExplanation::Explanation.new(status, nil, nil, nil, nil, [])
+    end
+
+    def sure_result(publish_revision: nil)
       # Authorize the review scope again. Review-only inputs do not establish
       # ownership, dated prices, or an attestation for calculation.
       @review.items if @review.account_ids
       request = { policy_id: @review.policy_id, assessment_date: @review.date.iso8601,
         time_zone: @review.time_zone, base_currency: @review.currency, account_ids: @review.account_ids }.compact
-      assessment_id = Digest::SHA256.hexdigest([ Current.user.id, Current.family.id, request ].to_json)
-      assessment = Zakat::SureAssessment.new(request:, assessment_id:, verified_shares: {}, silver_prices: {},
+      evidence = Zakat::CashEvidence.for_demo(user: Current.user, family: Current.family, request:) if @demo_available
+      @demo_cash_evidence = evidence.present?
+      identity = [ Current.user.id, Current.family.id, request ]
+      if evidence
+        identity << "demo_cash_evidence"
+        request = request.merge(attestation: evidence.attestation)
+      end
+      assessment_id = Digest::SHA256.hexdigest(identity.to_json)
+      assessment = Zakat::SureAssessment.new(request:, assessment_id:, verified_shares: evidence&.verified_shares || {},
+        silver_prices: evidence&.silver_prices || {}, demo_cash_evidence: @demo_cash_evidence,
         precision: Money::Currency.new(@review.currency).default_precision, eligible_owner: !Current.user.guest?,
         total_loss_status: :unknown)
-      publish ? assessment.publish : assessment.call
+      publish_revision.nil? ? assessment.call : assessment.publish(expected_revision: publish_revision)
     end
 
     def assessment_date(example)
