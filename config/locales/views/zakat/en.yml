@@ -11,6 +11,25 @@ en:
       back: Back to the Zakat result
       delta: Change
       reference: "Documented rule: %{reference}"
+    assistant:
+      title: Zakat assistant
+      description: Ask about zakat and the four madhhabs — answers come only from the team's documented research.
+      question_label: Your question
+      question_placeholder: For example, what is the silver nisab and has my hawl completed?
+      suggestions: Suggested questions
+      suggestion_list:
+        - What is the cash zakat nisab?
+        - How do I know my hawl is complete?
+        - How do the madhhabs differ on cash zakat?
+        - Why is a personal residence excluded?
+      ask: Ask the assistant
+      sources: Source: madhhab research in docs/zakat
+      disclaimer: The assistant explains rules from the documented references and does not compute your amounts; figures come from the assessment result. For special cases consult a specialist.
+      fallbacks:
+        empty_question: Write your question first and I will answer from the documented references.
+        ai_unavailable: The AI assistant is not enabled for this family yet. A family admin can enable it in settings; you can always read the cash policy and the madhhab research in docs/zakat.
+        model_refused: I could not prepare a documented answer right now. Try a more specific question, or read the cash policy and madhhab research in docs/zakat.
+        model_error: The assistant is unreachable right now. Try again shortly, or read the cash policy and madhhab research in docs/zakat.
     navigation: Zakat
     preview: Preview
     policy: Hanafi cash · silver nisab

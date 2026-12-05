@@ -1,0 +1,99 @@
+/* Zakat assistant chat — an animated "glow border" treatment inspired by
+ * Vengeance UI, rebuilt on Sure's functional design tokens only. */
+.zakat-assistant {
+  position: relative;
+}
+
+/* Slow conic sheen sweeping the card border. */
+.zakat-assistant::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: calc(var(--border-radius-lg, 0.75rem) + 1px);
+  padding: 1px;
+  background: conic-gradient(
+    from var(--za-angle, 0deg),
+    transparent 0deg,
+    var(--utility-border-solid, currentColor) 40deg,
+    transparent 90deg,
+    transparent 270deg,
+    var(--utility-border-solid, currentColor) 320deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: zakat-assistant-sweep 14s linear infinite;
+  pointer-events: none;
+}
+
+@property --za-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes zakat-assistant-sweep {
+  to {
+    --za-angle: 360deg;
+  }
+}
+
+/* The pulsing assistant orb next to the title. */
+.zakat-assistant-orb {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 30% 30%, var(--utility-button-bg-primary, currentColor), transparent 70%);
+  animation: zakat-assistant-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes zakat-assistant-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.5;
+  }
+}
+
+/* The answer card gets a soft breathing glow. */
+.zakat-assistant-glow {
+  animation: zakat-assistant-breathe 4s ease-in-out infinite;
+}
+
+@keyframes zakat-assistant-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 18px var(--color-alpha-black-100, transparent);
+  }
+}
+
+.zakat-assistant-chip {
+  border: 1px solid var(--utility-border-primary, currentColor);
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  color: var(--utility-text-secondary, currentColor);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.zakat-assistant-chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px var(--color-alpha-black-100, transparent);
+}
+
+/* Respect the system's reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  .zakat-assistant::before,
+  .zakat-assistant-orb,
+  .zakat-assistant-glow,
+  .zakat-assistant-chip {
+    animation: none;
+    transition: none;
+  }
+}

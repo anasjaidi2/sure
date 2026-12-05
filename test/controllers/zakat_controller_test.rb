@@ -424,6 +424,38 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, accounts(:depository).name
   end
 
+  test "the assistant card asks above the setup and renders the documented answer" do
+    sign_in @user
+    answer = Zakat::Assistant::Answer.new(:answered, "نصاب الفضة ٥٩٥ غرامًا (hanafi-research.md).", Zakat::Assistant::SOURCES.first(4))
+    Zakat::Assistant.stubs(:ask).with("شو نصاب زكاة النقد؟").returns(answer)
+
+    get zakat_url, params: { locale: "en" }
+    assert_response :success
+    assert_select "h2", text: "Zakat assistant"
+    assert_select "[data-zakat-assistant-form]"
+
+    post assistant_zakat_url, params: { locale: "en", question: "شو نصاب زكاة النقد؟" }
+    assert_response :success
+    assert_select "[data-zakat-assistant-answer]", text: /٥٩٥ غرامًا/
+    assert_includes response.body, "hanafi-research.md"
+    assert_select "p", text: "Source: madhhab research in docs/zakat"
+  end
+
+  test "the assistant falls back when AI is unavailable and stays quiet without a question" do
+    sign_in @user
+    fallback = Zakat::Assistant::Answer.new(:fallback, "The AI assistant is not enabled for this family yet.", [])
+    Zakat::Assistant.stubs(:ask).with("شو نصاب؟").returns(fallback)
+
+    post assistant_zakat_url, params: { locale: "en", question: "شو نصاب؟" }
+    assert_response :success
+    assert_includes response.body, "The AI assistant is not enabled"
+    assert_select "[data-zakat-assistant-answer] p.text-xs", count: 0
+
+    get zakat_url, params: { locale: "en" }
+    assert_response :success
+    assert_select "[data-zakat-assistant-answer]", count: 0
+  end
+
   private
 
     def with_cash_evidence(evidence)

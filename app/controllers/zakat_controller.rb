@@ -37,6 +37,18 @@ class ZakatController < ApplicationController
     raise ActiveRecord::RecordNotFound
   end
 
+  def assistant
+    question = params[:question]
+    raise ActionController::BadRequest unless question.nil? || question.is_a?(String)
+
+    no_store
+    if question
+      @assistant_answer = Zakat::Assistant.ask(question)
+      @assistant_question = question.strip
+    end
+    render :show
+  end
+
   def confirm_review
     @review.apply_details(review_details)
     @confirmed = true
