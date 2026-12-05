@@ -58,26 +58,34 @@ module Zakat
           accounts = accounts.slice(*selected_ids)
         end
 
+        anniversary = CivilHijri.anniversary(from) if start_date
+        through = anniversary ? [ date, anniversary ].min : date
+        owned_ids = accounts.filter_map { |id, account| id if account[:ownership_share] == 1 }
+        in_transit = TransferEvidence.in_transit_during?(authorized_owned_account_ids: owned_ids, from:, through:)
         rates = exchange_rates(accounts, from..date)
-        revision = Digest::SHA256.hexdigest([
-          Current.user.id, Current.family.id, @request, before, accounts, rates, @silver_prices, @total_loss_status,
-          properties
-        ].map(&:inspect).join("\n"))
+        snapshot_inputs = [
+          Current.user.id, Current.family.id, @request, before, accounts, rates, @silver_prices, @total_loss_status, properties
+        ]
+        # Keep existing saved revision IDs stable for assessments without in-transit transfers.
+        snapshot_inputs << :transfer_in_transit if in_transit
+        revision = Digest::SHA256.hexdigest(snapshot_inputs.map(&:inspect).join("\n"))
         snapshot = { revision:, captured_at: Time.current.utc.iso8601, source: "sure" }
         snapshot[:evidence_source] = "demo" if @demo_cash_evidence
-        result = assessment(accounts, rates, snapshot, properties:).call
+        result = assessment(accounts, rates, snapshot, properties:, in_transit:).call
         after = sync_signature(selected_ids, properties_for(selected_ids))
 
         return assessment({}, {}, nil).pending(:updating) unless before == after
+        return assessment({}, {}, nil).pending(:updating) if in_transit !=
+          TransferEvidence.in_transit_during?(authorized_owned_account_ids: owned_ids, from:, through:)
 
         publish = publish && (expected_revision.nil? || expected_revision == result.dig(:snapshot, :revision))
         result.merge(comparison: AssessmentRevision.comparison_for(user:, family:, result:, publish:))
       end
 
-      def assessment(accounts, rates, snapshot, properties: {})
+      def assessment(accounts, rates, snapshot, properties: {}, in_transit: false)
         AssessmentV1.new(request: @request, assessment_id: @assessment_id, accounts:, rates:, snapshot:,
           silver_prices: @silver_prices, precision: @precision, eligible_owner: @eligible_owner,
-          total_loss_status: @total_loss_status, properties:)
+          total_loss_status: @total_loss_status, properties:, in_transit:)
       end
 
       def accessible_accounts

@@ -58,6 +58,43 @@ class ZakatSureAssessmentTest < ActiveSupport::TestCase
     assert_nil result[:display_amount]
   end
 
+  test "flags a confirmed transfer in transit only when both fully owned accounts are assessed" do
+    receiving = @owner.family.accounts.create!(name: "Receiving cash", currency: "USD", balance: 1000,
+      owner: @owner, accountable: Depository.new)
+    [ @start, @finish ].each do |date|
+      receiving.balances.create!(date:, currency: "USD", balance: 1000, start_cash_balance: 1000)
+    end
+
+    debit = @account.entries.create!(name: "Transfer debit", date: @finish - 2, currency: "USD",
+      amount: 250, entryable: Transaction.new)
+    credit = receiving.entries.create!(name: "Transfer credit", date: @finish - 1, currency: "USD",
+      amount: -250, entryable: Transaction.new)
+    Transfer.create!(status: :confirmed, outflow_transaction: debit.entryable, inflow_transaction: credit.entryable)
+    shares = { [ @owner.id, @account.id ] => 1, [ @owner.id, receiving.id ] => 1 }
+
+    assert_equal "800.00", assess(shares:)[:display_amount]
+    @request[:account_ids] << receiving.id
+    result = assess(shares:)
+    assert_equal :needs_review, result[:assessment_status]
+    assert_equal [ :transfer_reconciliation_required ], result[:reason_codes]
+    assert_nil result[:amount]
+    assert_nil result[:display_amount]
+    assert_nil result[:comparison]
+
+    @request[:attestation][:no_material_debt] = false
+    assert_includes assess(shares:)[:reason_codes], :transfer_reconciliation_required
+    @request[:attestation][:no_material_debt] = true
+
+    legs = [ debit, credit ]
+    legs.each { |leg| leg.entryable.update!(extra: { "plaid" => { "pending" => true } }) }
+    assert_empty Entry.excluding_pending.where(id: legs.map(&:id))
+    assert_equal "900.00", assess(shares:)[:display_amount]
+
+    legs.each { |leg| leg.entryable.update!(extra: { "plaid" => { "pending" => false } }) }
+    credit.update!(date: debit.date)
+    assert_equal "900.00", assess(shares:)[:display_amount]
+  end
+
   test "rejects a requested account from another family" do
     @request[:account_ids] = [ accounts(:other_asset).id ]
     other_session = users(:josh).sessions.create!

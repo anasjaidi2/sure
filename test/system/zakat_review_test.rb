@@ -92,6 +92,13 @@ class ZakatReviewTest < ApplicationSystemTestCase
       assert_selector "[data-zakat-amount]", text: "700.00 ILS"
       click_button "احفظ مراجعة التقييم"
       assert_text "800.0 → 700.00 ILS"
+      revision = find("input[name=snapshot_revision]", visible: :hidden).value
+
+      refresh
+      assert_selector "[data-zakat-amount]", text: "700.00 ILS"
+      assert_text "800.0 → 700.00 ILS"
+      assert_equal revision, find("input[name=snapshot_revision]", visible: :hidden).value
+      assert_equal 2, Zakat::AssessmentRevision.where(user: user).count
     end
   ensure
     ENV["ZAKAT_DEMO_EVIDENCE_FILE"] = previous_evidence

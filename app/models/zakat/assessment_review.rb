@@ -7,7 +7,8 @@ class Zakat::AssessmentReview
   ACQUISITIONS = %w[purchase inheritance other].freeze
 
   Item = Struct.new(:id, :label, :property, :amount, :currency, :balance_date, :editable, :purpose, :ownership_share,
-    :acquired_on, :acquisition, :purpose_since, :property_reason, keyword_init: true) do
+    :acquired_on, :acquisition, :purpose_since, :property_reason, :historical_evidence,
+    :manual_balance_allowed, :manual_balance_input, keyword_init: true) do
     def share_percent
       return unless ownership_share
 
@@ -46,6 +47,7 @@ class Zakat::AssessmentReview
 
       purpose = fields[:purpose].presence
       share = fields[:ownership_percent].presence
+      closing_balance = fields[:closing_balance].presence
       if purpose && (!item.property || !PROPERTY_PURPOSES.include?(purpose))
         raise InvalidDetails
       end
@@ -53,11 +55,16 @@ class Zakat::AssessmentReview
         raise InvalidDetails
       end
 
+      if closing_balance && (!item.manual_balance_allowed || !closing_balance.match?(/\A-?\d{1,15}(?:\.\d{1,4})?\z/))
+        raise InvalidDetails
+      end
+
       share = BigDecimal(share) / 100 if share
-      [ item, { purpose:, ownership_share: share }.merge(property_details(item, fields, purpose, share)) ]
+      [ item, { purpose:, ownership_share: share }.merge(property_details(item, fields, purpose, share)), closing_balance ]
     end
-    changes.each do |item, attributes|
+    changes.each do |item, attributes, closing_balance|
       attributes.each { |key, value| item[key] = value }
+      apply_manual_balance(item, closing_balance) if closing_balance
     end
   end
 
@@ -91,6 +98,16 @@ class Zakat::AssessmentReview
       raise InvalidDetails
     end
 
+    def apply_manual_balance(item, closing_balance)
+      item.manual_balance_input = closing_balance
+      return if item.historical_evidence.status == :conflicting_evidence
+
+      manual = Zakat::HistoricalEvidence::Observation.new(account_id: item.id, date:, currency: item.currency,
+        amount: BigDecimal(closing_balance), source: :attestation, reference: :assessment_review)
+      observations = [ item.historical_evidence.observation, manual ].compact
+      item.historical_evidence = Zakat::HistoricalEvidence.select(observations, account_id: item.id, date:, currency: item.currency)
+    end
+
     def valid_share?(share)
       share.is_a?(String) && share.bytesize <= 24 && share.match?(/\A\d+(\.\d+)?\z/) && BigDecimal(share) <= 100
     end
@@ -104,11 +121,22 @@ class Zakat::AssessmentReview
       balances = Balance.where(account_id: accounts.filter_map { |account| account.id if account.accountable_type == "Depository" }, date: date)
         .index_by { |balance| [ balance.account_id, balance.currency ] }
 
+      missing_ids = accounts.filter_map do |account|
+        account.id if account.accountable_type == "Depository" && !balances.key?([ account.id, account.currency ])
+      end
+      historical = Zakat::HistoricalEvidence.statement_observations_for(user: @user, account_ids: missing_ids, date:)
+        .group_by(&:account_id)
+
       accounts.map do |account|
         balance = balances[[ account.id, account.currency ]]
+        editable = !@user.guest? && AccountPolicy.new(@user, account).update?
         Item.new(id: account.id.to_s, label: account.name, property: account.accountable_type == "Property",
           amount: balance&.end_cash_balance, currency: account.currency, balance_date: balance&.date,
-          editable: !@user.guest? && AccountPolicy.new(@user, account).update?)
+          editable:,
+          manual_balance_allowed: editable && account.owner_id == @user.id &&
+            account.accountable_type == "Depository" && balance.nil? && account.currency.present?,
+          historical_evidence: Zakat::HistoricalEvidence.select(historical.fetch(account.id, []),
+            account_id: account.id, date:, currency: account.currency))
       end
     end
 

@@ -145,6 +145,85 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
   end
 
+  test "shows exact-date statement evidence without filling the daily cash gap" do
+    sign_in @user
+    account = accounts(:depository)
+    date = "2025-01-31"
+    upload = ActionDispatch::Http::UploadedFile.new(
+      tempfile: Tempfile.new([ "zakat-close", ".csv" ]), filename: "zakat-close.csv", type: "text/csv"
+    )
+    upload.tempfile.write("date,description,amount\n#{date},Deposit,100.00\n")
+    upload.tempfile.rewind
+    statement = AccountStatement.create_from_upload!(family: @user.family, account:, file: upload)
+    statement.update!(period_end_on: date, currency: account.currency, closing_balance: 499)
+
+    params = { locale: "en", assessment_date: date, account_ids: [ account.id ] }
+    get review_zakat_url, params: params
+    assert_response :success
+    assert_includes response.body, "Closing balance for review (source unknown)"
+    assert_not_includes response.body, "Statement closing balance for review"
+
+    patch account_statement_url(statement), params: { account_statement: { closing_balance: "500.00" } }
+    assert_response :redirect
+
+    get review_zakat_url, params: params
+    assert_response :success
+    assert_includes response.body, "No balance is recorded"
+    assert_includes response.body, "Manually edited closing balance for review"
+    assert_not_includes response.body, "Closing balance for review (source unknown)"
+    assert_not_includes response.body, "Sure daily balance"
+    assert_select "time[datetime=?]", date
+
+    get review_zakat_url, params: params.merge(assessment_date: "2025-02-01")
+    assert_response :success
+    assert_not_includes response.body, "Manually edited closing balance for review"
+
+    post confirm_review_zakat_url, params: params.merge(asset_reviews: { account.id => { closing_balance: "499.99" } })
+    assert_response :success
+    assert_includes response.body, "closing balances provided for this date disagree"
+    assert_not_includes response.body, "Manually edited closing balance for review"
+    assert_equal 500, statement.reload.closing_balance
+
+    member = users(:family_member)
+    enable_preview(member)
+    account.account_shares.find_or_initialize_by(user: member).update!(permission: "read_only")
+    sign_in member
+    get review_zakat_url, params: params
+    assert_response :success
+    assert_not_includes response.body, "Manually edited closing balance for review"
+  ensure
+    upload&.tempfile&.close!
+  end
+
+  test "lets the owner review a reported closing amount for a missing day" do
+    sign_in @user
+    account = accounts(:depository)
+    date = "2025-01-15"
+    request = { locale: "en", assessment_date: date, account_ids: [ account.id ],
+      asset_reviews: { account.id => { closing_balance: "1200.25" } } }
+
+    assert_no_difference "Balance.count" do
+      post confirm_review_zakat_url, params: request
+      assert_response :success
+    end
+    assert_includes response.body, "User-reported closing balance for review"
+    assert_includes response.body, "No balance is recorded"
+    assert_select "input[name=?][value=?]", "asset_reviews[#{account.id}][closing_balance]", "1200.25"
+
+    request[:asset_reviews][account.id][:closing_balance] = "1e9"
+    post confirm_review_zakat_url, params: request
+    assert_response :unprocessable_entity
+
+    member = users(:family_member)
+    enable_preview(member)
+    account.account_shares.find_or_initialize_by(user: member).update!(permission: "full_control")
+    sign_in member
+    request[:asset_reviews][account.id][:closing_balance] = "500"
+    post confirm_review_zakat_url, params: request
+    assert_response :unprocessable_entity
+    assert_not_includes response.body, "User-reported closing balance for review"
+  end
+
   test "calculates a labeled demo outcome using Sure balances and matching server evidence" do
     sign_in @user
     family = @user.family
