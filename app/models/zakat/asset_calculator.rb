@@ -137,9 +137,10 @@ module Zakat
         maximum = mode == :gold_weight ? 24 : 1_000
         return result(:incomplete, :purity) unless purity&.positive? && purity <= maximum
 
-        factor = purity * share / (maximum * 100)
-        threshold = mode == :gold_weight ? 85 : 595
-        evaluate(opening * factor, closing * factor, threshold, threshold, unit: :grams, decimals: 4)
+        factor = purity * share
+        divisor = maximum * 100
+        threshold = (mode == :gold_weight ? 85 : 595) * divisor
+        evaluate(opening * factor, closing * factor, threshold, threshold, unit: :grams, decimals: 4, divisor:)
       end
 
       def assess_value(mode, share)
@@ -159,15 +160,17 @@ module Zakat
           closing_price * reference, unit: @currency, decimals: @precision)
       end
 
-      def evaluate(opening, closing, opening_threshold, closing_threshold, unit:, decimals:)
+      def evaluate(opening, closing, opening_threshold, closing_threshold, unit:, decimals:, divisor: 1)
         return result(:needs_review, :opening_below_nisab, unit:) if opening < opening_threshold
+
+        basis = closing / divisor
         if closing < closing_threshold
           # This is only the selected asset group. Other assets may satisfy a combined nisab.
-          return result(:needs_review, :combined_nisab_review, basis: closing, unit:)
+          return result(:needs_review, :combined_nisab_review, basis:, unit:)
         end
 
-        amount = (closing * CashAssessment::RATE).round(decimals, BigDecimal::ROUND_HALF_UP)
-        result(:calculated, :eligible_basis, basis: closing, amount:, unit:)
+        amount = (closing * CashAssessment::RATE / divisor).round(decimals, BigDecimal::ROUND_HALF_UP)
+        result(:calculated, :eligible_basis, basis:, amount:, unit:)
       end
 
       def date(field)

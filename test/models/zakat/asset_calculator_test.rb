@@ -24,6 +24,10 @@ class ZakatAssetCalculatorTest < ActiveSupport::TestCase
     at_threshold = calculate(:gold, :owned_weight, opening_weight: "85", closing_weight: "85", purity: "24")
     assert_equal BigDecimal("2.125"), at_threshold.amount
 
+    recurring_purity = calculate(:gold, :owned_weight, opening_weight: "102", closing_weight: "102", purity: "20")
+    assert_equal BigDecimal("85"), recurring_purity.basis
+    assert_equal BigDecimal("2.125"), recurring_purity.amount
+
     below = calculate(:gold, :owned_weight, opening_weight: "85", closing_weight: "84.999999", purity: "24")
     assert_equal :combined_nisab_review, below.reason
     assert_nil below.amount
