@@ -21,6 +21,7 @@ module Zakat
       # Viewing a shared account does not establish any right to its funds.
       candidates = accounts.select { |account| verified_share(account, user) }
       histories = Balance.where(account_id: candidates.map(&:id), date: @days)
+        .order(:account_id, :currency, :date)
         .pluck(:account_id, :currency, :date, :end_cash_balance, :id)
         .group_by { |account_id, currency, _date, _amount, _id| [ account_id, currency ] }
 

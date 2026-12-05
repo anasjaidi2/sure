@@ -72,7 +72,11 @@ class ZakatReviewTest < ApplicationSystemTestCase
       click_link "اعرض نتيجة الزكاة"
       assert_selector "[data-zakat-amount]", text: "800.00 ILS"
       click_button "احفظ مراجعة التقييم"
-      assert_selector "[data-zakat-amount]", text: "800.00 ILS"
+      page.document.synchronize do
+        unless Zakat::AssessmentRevision.exists?(user: user, amount: 800)
+          raise Capybara::ElementNotFound, "The initial assessment revision was not saved"
+        end
+      end
 
       travel 1.second
       receipt.destroy!
