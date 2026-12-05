@@ -16,6 +16,12 @@
   <% if @review.account_ids %>
     <%= render DS::Alert.new(message: t("zakat.review.selected_scope")) %>
   <% end %>
+  <% if !@demo && !@review.date.future? %>
+    <%= turbo_frame_tag "zakat-market-prices", class: "block" do %>
+      <%= render DS::Link.new(text: t("zakat.market_prices.open"),
+            href: market_prices_zakat_path(assessment_date: @review.date.iso8601, locale: @review_params[:locale]), variant: "secondary") %>
+    <% end %>
+  <% end %>
 
   <%= turbo_frame_tag "zakat-review", class: "block space-y-4" do %>
     <% if @review_error %>

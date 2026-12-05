@@ -8,6 +8,8 @@ class ZakatReviewTest < ApplicationSystemTestCase
     page.current_window.resize_to(390, 844)
 
     click_link "زكاتي", visible: true
+    click_link "الحنفي"
+    click_link "نقد من حسابات Sure"
     click_link "جرّب باستخدام بيانات العرض"
     assert_text "بيانات عرض تجريبية"
     assert_field "تاريخ التقييم", with: "2026-12-04"

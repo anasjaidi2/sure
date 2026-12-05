@@ -502,7 +502,12 @@ Rails.application.routes.draw do
   resource :plan, only: :show
 
   resource :zakat, only: :show, controller: "zakat" do
+    get :calculator, to: "zakat_assets#show"
+    get :cash, action: :show
+    get :asset, to: "zakat_assets#edit"
+    post :calculate_asset, to: "zakat_assets#calculate"
     get :review
+    get :market_prices
     get :result
     get :explanation
     post :publish_result
