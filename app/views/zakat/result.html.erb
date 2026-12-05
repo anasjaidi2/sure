@@ -8,6 +8,9 @@
   <header class="space-y-2">
     <%= render DS::Link.new(text: t("zakat.result.back"), href: review_zakat_path(@review_params), variant: "secondary") %>
     <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.result.title") %></h1>
+    <% unless @demo %>
+      <%= render DS::Link.new(text: t("zakat.history.title"), href: history_zakat_path(locale: I18n.locale), variant: "secondary") %>
+    <% end %>
     <p class="text-sm text-secondary">
       <time datetime="<%= @review.date.iso8601 %>" dir="ltr"><%= format_date(@review.date, :long) %></time>
       <span aria-hidden="true">·</span>
@@ -100,6 +103,20 @@
           variant: "secondary") %>
   <% end %>
 
+  <% if (timeline = @result.dig(:hawl, :timeline)).present? %>
+    <section class="space-y-2">
+      <h2 class="text-lg font-semibold text-primary"><%= t("zakat.result.hawl_timeline.title") %></h2>
+      <ol class="space-y-1 text-sm text-secondary">
+        <% timeline.each do |event| %>
+          <li>
+            <time datetime="<%= event.fetch(:date) %>" dir="ltr"><%= event.fetch(:date) %></time>
+            <%= t("zakat.result.hawl_timeline.#{event.fetch(:kind)}") %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
+
   <% if @result.fetch(:items).any? %>
     <section class="space-y-3">
       <h2 class="text-lg font-semibold text-primary"><%= t("zakat.result.items") %></h2>
@@ -115,6 +132,12 @@
             <% end %>
             <% item.fetch(:reason_codes).each do |reason| %>
               <p class="text-sm text-secondary"><%= t("zakat.result.reasons.#{reason}", default: t("zakat.result.reasons.review")) %></p>
+            <% end %>
+            <% if (conversion = item[:balance_exchange_rate]) %>
+              <p class="text-sm text-secondary">
+                <bdi dir="ltr">1 <%= conversion.fetch(:from_currency) %> = <%= conversion.fetch(:rate) %> <%= conversion.fetch(:to_currency) %> · <%= conversion.fetch(:as_of) %></bdi>
+                <%= t("zakat.result.source", source: conversion.fetch(:source_id)) %>
+              </p>
             <% end %>
             <% if item[:balance_date] %>
               <p class="text-sm text-secondary"><%= t(@demo ? "zakat.demo.source" : "zakat.review.source") %> <bdi dir="ltr"><%= item.fetch(:balance_date) %></bdi></p>

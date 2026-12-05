@@ -12,7 +12,7 @@ module Zakat
     }.freeze
 
     def initialize(request:, assessment_id:, snapshot:, accounts:, rates:, silver_prices:,
-                   precision:, eligible_owner:, total_loss_status:, properties: {})
+                   precision:, eligible_owner:, total_loss_status:, properties: {}, in_transit: false)
       @request = request
       @assessment_id = assessment_id
       @snapshot = snapshot
@@ -23,6 +23,7 @@ module Zakat
       @eligible_owner = eligible_owner
       @total_loss_status = total_loss_status
       @properties = properties
+      @in_transit = in_transit
     end
 
     def call
@@ -71,6 +72,12 @@ module Zakat
         status = :needs_review
         reason = :property_purpose_ambiguous
       end
+      if @in_transit && %i[calculated not_due].include?(status)
+        status = :needs_review
+        reason = :transfer_reconciliation_required
+      end
+      reasons = status == :calculated ? [] : [ reason ]
+      reasons |= [ :transfer_reconciliation_required ] if @in_transit
       definitive = %i[calculated not_due].include?(status)
       missing = items.filter_map do |entry|
         code = entry[:reason_codes].first
@@ -94,10 +101,11 @@ module Zakat
         nisab: { start: nisab(start), end: nisab(close) },
         hawl: { status: definitive ? (reason == :hawl_not_complete ? :not_satisfied : :satisfied) : :unknown,
           calendar_id: "islamic-civil", calendar_version: 1,
-          started_on: start&.iso8601, anniversary_on: anniversary&.iso8601 },
+          started_on: start&.iso8601, anniversary_on: anniversary&.iso8601,
+          timeline: hawl_timeline(start, close, totals) },
         formula: { id: :eligible_cash_times_rate, rate: decimal(CashAssessment::RATE), reference_ids: [ REFERENCES.first ] },
         items:, exchange_rates: evidence.values.flat_map(&:values).filter_map { |row| row[:exchange_rate] }.uniq,
-        reason_codes: status == :calculated ? [] : [ reason ], missing_fields: missing,
+        reason_codes: reasons, missing_fields: missing,
         reference_ids: REFERENCES, comparison: nil
       )
     end
@@ -136,6 +144,32 @@ module Zakat
         return whole if @precision.zero?
 
         "#{whole}.#{fraction.to_s.ljust(@precision, "0")}"
+      end
+
+      def hawl_timeline(start, close, totals)
+        return [] unless start && start <= close && totals.any?
+
+        days = start..close
+        gap = days.find { |day| !totals.key?(day) }
+        depletion = days.find { |day| totals[day]&.zero? }
+        dip = days.find { |day| hawl_balance_status(day, totals) == :below_nisab }
+        recovery = if depletion
+          ((depletion + 1)..close).find { |day| totals[day]&.positive? }
+        elsif dip
+          ((dip + 1)..close).find { |day| hawl_balance_status(day, totals) == :at_or_above_nisab }
+        end
+
+        { start: start, missing_day: gap, below_nisab: dip, depleted: depletion, balance_returned: recovery }
+          .filter_map { |kind, date| { kind:, date: date.iso8601 } if date }
+          .sort_by { |event| event.fetch(:date) }
+      end
+
+      def hawl_balance_status(day, totals)
+        total = totals[day]
+        threshold = nisab(day)
+        return unless total&.positive? && threshold
+
+        total < BigDecimal(threshold.fetch(:amount)) ? :below_nisab : :at_or_above_nisab
       end
 
       def nisab(date)
@@ -186,6 +220,7 @@ module Zakat
           balance_date: row && date.iso8601, original_amount: decimal(row&.fetch(:amount)),
           original_currency: row && account.fetch(:currency),
           ownership_share: decimal(account[:ownership_share]), eligible_amount: decimal(converted),
+          balance_exchange_rate: history.dig(date, :exchange_rate),
           balance_source_id: row && row[:source_id], reason_codes: [ reason ], reference_ids: [ REFERENCES.first ] }
       end
 

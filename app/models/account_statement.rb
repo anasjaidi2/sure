@@ -52,6 +52,7 @@ class AccountStatement < ApplicationRecord
   before_validation :sync_review_status
   before_validation :note_edited_balances
   before_validation :derive_detected_balances
+  before_save :record_closing_balance_provenance, if: :will_save_change_to_closing_balance?
 
   validates :filename, :content_type, :checksum, presence: true
   validates :byte_size, presence: true, numericality: { greater_than: 0, less_than_or_equal_to: MAX_FILE_SIZE }
@@ -421,7 +422,35 @@ class AccountStatement < ApplicationRecord
     merge_pdf_output("edited_balances" => (edited_balances | edited)) if edited.any?
   end
 
+  def save_review
+    @review_changes_closing_balance = will_save_change_to_closing_balance?
+    save
+  ensure
+    @review_changes_closing_balance = false
+  end
+
+  def closing_balance_provenance
+    return :manual if sanitized_parser_output.to_h["closing_balance_manually_edited"] == true
+
+    source = pdf_output["balances_source"]
+    if !edited_balances.include?("closing_balance") && pdf_output.dig("balance_readings", source, "closing_balance").present?
+      :statement
+    else
+      :unknown
+    end
+  end
+
   private
+
+    def record_closing_balance_provenance
+      output = sanitized_parser_output.to_h.dup
+      if @review_changes_closing_balance && closing_balance.present?
+        output["closing_balance_manually_edited"] = true
+      else
+        output.delete("closing_balance_manually_edited")
+      end
+      self.sanitized_parser_output = output
+    end
 
     def reconciliation_check(key:, statement_amount:, ledger_amount:)
       difference = statement_amount.to_d - ledger_amount.to_d

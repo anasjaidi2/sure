@@ -37,7 +37,29 @@
       <% end %>
     <% end %>
   <% end %>
-  <% if !@demo || @review.date == @review.example_date %>
+  <% if @demo && @review.date == @review.example_date %>
     <%= render DS::Link.new(text: t("zakat.result.open"), href: result_zakat_path(@review_params), variant: "primary") %>
+  <% elsif !@demo && @review.account_ids %>
+    <%= render DS::Link.new(text: t("zakat.result.open"), href: result_zakat_path(@review_params), variant: "primary") %>
+    <%= render DS::Link.new(text: t("zakat.review.change_accounts"),
+          href: review_zakat_path(@review_params.except(:account_ids)), variant: "secondary") %>
+  <% elsif !@demo && @review.items.any? %>
+    <%= form_with url: result_zakat_path, method: :get, class: "space-y-4" do %>
+      <% @review_params.each do |name, value| %>
+        <%= hidden_field_tag name, value %>
+      <% end %>
+      <%= hidden_field_tag :select_scope, "1" %>
+      <fieldset class="space-y-3 rounded-xl border border-primary bg-container p-4">
+        <legend class="px-1 font-medium text-primary"><%= t("zakat.review.choose_accounts") %></legend>
+        <% @review.items.each do |item| %>
+          <% input_id = "zakat-scope-#{item.id}" %>
+          <div class="flex items-center gap-2">
+            <%= check_box_tag "account_ids[]", item.id, @review.items.one?, id: input_id %>
+            <%= label_tag input_id, item.label, class: "text-sm text-primary" %>
+          </div>
+        <% end %>
+      </fieldset>
+      <%= render DS::Button.new(text: t("zakat.result.open"), type: :submit) %>
+    <% end %>
   <% end %>
 </div>

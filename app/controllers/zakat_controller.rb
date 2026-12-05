@@ -2,9 +2,12 @@ require "digest"
 
 class ZakatController < ApplicationController
   before_action :require_preview_features!
-  before_action :prepare_review
+  before_action :prepare_review, except: :history, unless: :assistant_fragment?
 
   def show
+    if request.path == zakat_path && request.query_parameters.except("locale").empty?
+      redirect_to calculator_zakat_path(locale: locale_from_param)
+    end
   end
 
   def review
@@ -13,6 +16,10 @@ class ZakatController < ApplicationController
 
   def result
     no_store
+    if params[:select_scope] == "1" && @review.account_ids.blank?
+      return redirect_to review_zakat_path(@review_params), status: :see_other, alert: t("zakat.review.select_required")
+    end
+
     @result = @demo ? demo_result : sure_result
   rescue Zakat::SureAssessment::UnavailableAccountSelection
     raise ActiveRecord::RecordNotFound
@@ -30,11 +37,43 @@ class ZakatController < ApplicationController
     raise ActiveRecord::RecordNotFound
   end
 
+  def history
+    no_store
+    @history = Zakat::AssessmentHistory.new(user: Current.user, family: Current.family)
+    @revisions = @history.revisions
+
+    respond_to do |format|
+      format.html do
+        if params[:savings_revision].present? || params[:target_on].present?
+          @savings = @history.savings_plan(@revisions, revision_id: params[:savings_revision], target_on: params[:target_on])
+        end
+      end
+      format.csv do
+        send_data @history.csv(@revisions), filename: "zakat-assessment-history.csv", type: "text/csv"
+      end
+    end
+  end
+
   def explanation
     no_store
     @explanation = @demo ? demo_explanation : sure_explanation
   rescue Zakat::SureAssessment::UnavailableAccountSelection
     raise ActiveRecord::RecordNotFound
+  end
+
+  def assistant
+    question = params[:question]
+    raise ActionController::BadRequest unless question.nil? || question.is_a?(String)
+
+    no_store
+    if question
+      @assistant_answer = Zakat::Assistant.ask(question)
+      @assistant_question = question.strip.first(1000)
+    end
+    if assistant_fragment?
+      return render partial: "zakat/assistant_answer", locals: { answer: @assistant_answer }, status: question.present? ? :ok : :unprocessable_entity
+    end
+    render :show
   end
 
   def confirm_review
@@ -47,6 +86,10 @@ class ZakatController < ApplicationController
   end
 
   private
+    def assistant_fragment?
+      action_name == "assistant" && params[:chat_fragment] == "1"
+    end
+
     def prepare_review
       @demo_available = Rails.env.development? || Rails.env.test? || demo_host_match?
       @demo = params[:demo] == "1"
@@ -167,7 +210,7 @@ class ZakatController < ApplicationController
 
       details.each_pair.to_h do |id, fields|
         raise Zakat::AssessmentReview::InvalidDetails unless fields.is_a?(ActionController::Parameters)
-        keys = %i[purpose ownership_percent acquired_on acquisition purpose_since]
+        keys = %i[purpose ownership_percent acquired_on acquisition purpose_since closing_balance]
         unless keys.all? { |key| fields[key].nil? || fields[key].is_a?(String) }
           raise Zakat::AssessmentReview::InvalidDetails
         end

@@ -43,6 +43,26 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "بيانات عرض تجريبية"
   end
 
+  test "requires an explicit account selection from the unscoped review form" do
+    sign_in @user
+    request = { locale: "ar", assessment_date: @date, policy_id: @policy }
+    account = accounts(:depository)
+
+    get review_zakat_url, params: request
+    assert_select "form[action=?][method=get]", result_zakat_path do
+      assert_select "input[name=select_scope][value='1']"
+      assert_select "input[type=checkbox][name='account_ids[]'][value=?]", account.id
+    end
+
+    get result_zakat_url, params: request.merge(select_scope: "1")
+    assert_redirected_to review_zakat_path(request)
+    assert_equal "اختر حسابًا واحدًا على الأقل لعرض نتيجة الزكاة.", flash[:alert]
+
+    get result_zakat_url, params: request.merge(select_scope: "1", account_ids: [ account.id ])
+    assert_response :success
+    assert_includes response.body, "هذه المراجعة تشمل الحسابات المحددة فقط."
+  end
+
   test "shows the exact daily cash snapshot and distinguishes a missing day" do
     sign_in @user
     account = accounts(:depository)
@@ -111,6 +131,85 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "A confirmed result requires verified ownership shares"
     assert_not_includes response.body, "Demo result examples"
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
+  end
+
+  test "shows exact-date statement evidence without filling the daily cash gap" do
+    sign_in @user
+    account = accounts(:depository)
+    date = "2025-01-31"
+    upload = ActionDispatch::Http::UploadedFile.new(
+      tempfile: Tempfile.new([ "zakat-close", ".csv" ]), filename: "zakat-close.csv", type: "text/csv"
+    )
+    upload.tempfile.write("date,description,amount\n#{date},Deposit,100.00\n")
+    upload.tempfile.rewind
+    statement = AccountStatement.create_from_upload!(family: @user.family, account:, file: upload)
+    statement.update!(period_end_on: date, currency: account.currency, closing_balance: 499)
+
+    params = { locale: "en", assessment_date: date, account_ids: [ account.id ] }
+    get review_zakat_url, params: params
+    assert_response :success
+    assert_includes response.body, "Closing balance for review (source unknown)"
+    assert_not_includes response.body, "Statement closing balance for review"
+
+    patch account_statement_url(statement), params: { account_statement: { closing_balance: "500.00" } }
+    assert_response :redirect
+
+    get review_zakat_url, params: params
+    assert_response :success
+    assert_includes response.body, "No balance is recorded"
+    assert_includes response.body, "Manually edited closing balance for review"
+    assert_not_includes response.body, "Closing balance for review (source unknown)"
+    assert_not_includes response.body, "Sure daily balance"
+    assert_select "time[datetime=?]", date
+
+    get review_zakat_url, params: params.merge(assessment_date: "2025-02-01")
+    assert_response :success
+    assert_not_includes response.body, "Manually edited closing balance for review"
+
+    post confirm_review_zakat_url, params: params.merge(asset_reviews: { account.id => { closing_balance: "499.99" } })
+    assert_response :success
+    assert_includes response.body, "closing balances provided for this date disagree"
+    assert_not_includes response.body, "Manually edited closing balance for review"
+    assert_equal 500, statement.reload.closing_balance
+
+    member = users(:family_member)
+    enable_preview(member)
+    account.account_shares.find_or_initialize_by(user: member).update!(permission: "read_only")
+    sign_in member
+    get review_zakat_url, params: params
+    assert_response :success
+    assert_not_includes response.body, "Manually edited closing balance for review"
+  ensure
+    upload&.tempfile&.close!
+  end
+
+  test "lets the owner review a reported closing amount for a missing day" do
+    sign_in @user
+    account = accounts(:depository)
+    date = "2025-01-15"
+    request = { locale: "en", assessment_date: date, account_ids: [ account.id ],
+      asset_reviews: { account.id => { closing_balance: "1200.25" } } }
+
+    assert_no_difference "Balance.count" do
+      post confirm_review_zakat_url, params: request
+      assert_response :success
+    end
+    assert_includes response.body, "User-reported closing balance for review"
+    assert_includes response.body, "No balance is recorded"
+    assert_select "input[name=?][value=?]", "asset_reviews[#{account.id}][closing_balance]", "1200.25"
+
+    request[:asset_reviews][account.id][:closing_balance] = "1e9"
+    post confirm_review_zakat_url, params: request
+    assert_response :unprocessable_entity
+
+    member = users(:family_member)
+    enable_preview(member)
+    account.account_shares.find_or_initialize_by(user: member).update!(permission: "full_control")
+    sign_in member
+    request[:asset_reviews][account.id][:closing_balance] = "500"
+    post confirm_review_zakat_url, params: request
+    assert_response :unprocessable_entity
+    assert_not_includes response.body, "User-reported closing balance for review"
   end
 
   test "calculates a labeled demo outcome using Sure balances and matching server evidence" do
@@ -422,6 +521,48 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     get explanation_zakat_url, params: { account_ids: [ accounts(:depository).id ] }
     assert_response :not_found
     assert_not_includes response.body, accounts(:depository).name
+  end
+
+  test "the assistant card asks above the setup and renders the documented answer" do
+    sign_in @user
+    answer = Zakat::Assistant::Answer.new(:answered, nil,
+      "نصاب الفضة ٥٩٥ غرامًا (hanafi-research.md).", [ "hanafi-research.md" ])
+    Zakat::Assistant.stubs(:ask).with("شو نصاب زكاة النقد؟").returns(answer)
+
+    get cash_zakat_url, params: { locale: "en" }
+    assert_response :success
+    assert_select "h2", text: "Zakat assistant"
+    assert_select "[data-zakat-assistant-form]"
+
+    post assistant_zakat_url, params: { locale: "en", question: "شو نصاب زكاة النقد؟" }
+    assert_response :success
+    assert_select "[data-zakat-assistant-answer]", text: /٥٩٥ غرامًا/
+    assert_includes response.body, "hanafi-research.md"
+    assert_select "a[href=?]",
+      "https://github.com/anasjaidi2/sure/blob/sidequest/zakat/docs/zakat/hanafi-research.md"
+
+    post assistant_zakat_url, params: { locale: "en", question: "شو نصاب زكاة النقد؟", chat_fragment: "1" }
+    assert_response :success
+    assert_select "[data-zakat-assistant-answer]", text: /٥٩٥ غرامًا/
+    assert_select "[data-zakat-assistant-form]", count: 0
+  end
+
+  test "the assistant falls back when AI is unavailable and stays quiet without a question" do
+    sign_in @user
+    fallback = Zakat::Assistant::Answer.new(:fallback, :ai_unavailable,
+      "The AI assistant is not enabled for this family yet.", [])
+    Zakat::Assistant.stubs(:ask).with("شو نصاب؟").returns(fallback)
+
+    post assistant_zakat_url, params: { locale: "en", question: "شو نصاب؟" }
+    assert_response :success
+    assert_includes response.body, "The AI assistant is not enabled"
+    assert_select "[data-zakat-assistant-answer][role=status]", text: /The AI assistant is not enabled/
+
+    get zakat_url, params: { locale: "en" }
+    assert_redirected_to calculator_zakat_url(locale: "en")
+    follow_redirect!
+    assert_response :success
+    assert_select "[data-zakat-assistant-answer]", count: 0
   end
 
   private

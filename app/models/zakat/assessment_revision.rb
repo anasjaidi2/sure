@@ -24,6 +24,12 @@ class Zakat::AssessmentRevision < ApplicationRecord
     revision = if publish
       history.find_or_create_by!(snapshot_revision: snapshot) do |record|
         record.amount = BigDecimal(result.fetch(:amount))
+        record.assessment_context = {
+          family_id: family.id, assessed_on: result.fetch(:assessment_date), currency: result.fetch(:base_currency),
+          policy_id: policy.fetch(:id), policy_version: policy.fetch(:version), scope: result.fetch(:scope),
+          evidence_source: result.dig(:snapshot, :evidence_source),
+          account_ids: result.fetch(:items).map { |item| item.fetch(:id) }.sort
+        }
       end
     else
       history.find_by(snapshot_revision: snapshot)

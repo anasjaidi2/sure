@@ -39,7 +39,49 @@ class ZakatAssessmentV1Test < Minitest::Test
     assert_equal expected.keys.sort, actual.keys.sort
     assert_equal expected.values_at("contract_version", "assessment_status", "display_amount"),
       actual.values_at("contract_version", "assessment_status", "display_amount")
-    assert_equal expected.fetch("hawl"), actual.fetch("hawl")
+    assert_equal expected.fetch("hawl"), actual.fetch("hawl").reject { |key, _| key == "timeline" }
+  end
+
+  def test_timeline_distinguishes_a_gap_from_a_confirmed_depletion_and_return
+    @request[:account_ids] = [ "ils" ]
+    dip = @start + 2
+    recovery = @start + 3
+    balances = @accounts.fetch("ils").fetch(:balances)
+    balances[dip] = { amount: 0, source_id: "depleted" }
+    balances[recovery] = { amount: 2500, source_id: "restored" }
+
+    result = evaluate
+    assert_nil result[:display_amount]
+    assert_equal [
+      { kind: :start, date: @start.iso8601 },
+      { kind: :missing_day, date: (@start + 1).iso8601 },
+      { kind: :depleted, date: dip.iso8601 },
+      { kind: :balance_returned, date: recovery.iso8601 }
+    ], result.dig(:hawl, :timeline)
+  end
+
+  def test_a_positive_dip_needs_a_silver_quote_for_that_day
+    @request[:account_ids] = [ "ils" ]
+    dip = @start + 2
+    @accounts.fetch("ils").fetch(:balances)[dip] = { amount: 2500, source_id: "dip" }
+    refute_includes evaluate.dig(:hawl, :timeline).map { |point| point[:kind] }, :below_nisab
+
+    @prices[dip] = Zakat::CashAssessment::SilverPrice.new(dip, "ILS", 5, "dated-silver", true)
+    points = evaluate.dig(:hawl, :timeline)
+    assert_includes points, { kind: :below_nisab, date: dip.iso8601 }
+    assert_includes points, { kind: :balance_returned, date: @finish.iso8601 }
+    assert_equal "700.00", evaluate[:display_amount]
+  end
+
+  def test_shows_the_effective_exchange_rate_for_an_authorized_closing_balance
+    rate = evaluate.fetch(:items).find { |entry| entry[:id] == "usd" }.fetch(:balance_exchange_rate)
+    assert_equal [ "USD", "ILS", "4", @finish.iso8601, "fixture-fx" ],
+      rate.values_at(:from_currency, :to_currency, :rate, :as_of, :source_id)
+
+    @request[:account_ids] = [ "ils" ]
+    restricted = evaluate
+    assert_equal [ "ils" ], restricted.fetch(:items).map { |entry| entry[:id] }
+    assert_empty restricted[:exchange_rates]
   end
 
   def test_currency_gap_is_incomplete_even_with_continuity_attestation
