@@ -7,7 +7,7 @@ module Zakat
     class UnavailableAccountSelection < ArgumentError; end
 
     def initialize(request:, assessment_id:, verified_shares:, silver_prices:,
-                   precision:, eligible_owner:, total_loss_status:, property_evidence: {})
+                   precision:, eligible_owner:, total_loss_status:, property_evidence: {}, demo_cash_evidence: false)
       @request = request
       @assessment_id = assessment_id
       @verified_shares = verified_shares
@@ -15,6 +15,7 @@ module Zakat
       @precision = precision
       @eligible_owner = eligible_owner
       @total_loss_status = total_loss_status
+      @demo_cash_evidence = demo_cash_evidence
       # Server-verified evidence keyed by [user_id, account_id], like cash shares.
       @property_evidence = property_evidence
     end
@@ -63,6 +64,7 @@ module Zakat
           properties
         ].map(&:inspect).join("\n"))
         snapshot = { revision:, captured_at: Time.current.utc.iso8601, source: "sure" }
+        snapshot[:evidence_source] = "demo" if @demo_cash_evidence
         result = assessment(accounts, rates, snapshot, properties:).call
         after = sync_signature(selected_ids, properties_for(selected_ids))
 

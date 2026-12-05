@@ -39,4 +39,55 @@ class ZakatReviewTest < ApplicationSystemTestCase
     assert_field "تاريخ التقييم", with: "2026-12-04"
     assert_field "سياسة الزكاة", with: Zakat::AssessmentReview::POLICY_ID
   end
+
+  test "shows recalculated Sure balances and saves only the reviewed result in Arabic" do
+    user = users(:family_admin)
+    user.update!(locale: "ar", preferences: (user.preferences || {}).merge("preview_features_enabled" => true))
+    family = user.family
+    family.update!(currency: "ILS")
+    account = family.accounts.create!(name: "Demo cash", currency: "ILS", balance: 32_000,
+      owner: user, accountable: Depository.new)
+    start = Date.new(2025, 12, 14)
+    finish = Zakat::CivilHijri.anniversary(start)
+    travel_to(finish.noon)
+    Account::MarketDataImporter.any_instance.stubs(:import_all)
+    account.entries.create!(date: start, name: "Opening", amount: 28_000, currency: "ILS",
+      entryable: Valuation.new(kind: "opening_anchor"))
+    account.entries.create!(date: finish, name: "Closing", amount: 0, currency: "ILS", entryable: Transaction.new)
+    receipt = account.entries.create!(date: start + 30, name: "Duplicate receipt", amount: -4_000,
+      currency: "ILS", entryable: Transaction.new)
+    receipt.sync_account_later
+    SyncJob.perform_now(account.syncs.incomplete.sole)
+    evidence = { user_id: user.id, family_id: family.id, assessment_date: finish.iso8601, currency: "ILS",
+      ownership_shares: { account.id => "1" }, hawl_started_on: start.iso8601, no_material_debt: true,
+      no_total_loss_during_hawl: true, silver_prices_per_gram: { start.iso8601 => "5", finish.iso8601 => "5" } }
+
+    previous_evidence = ENV["ZAKAT_DEMO_EVIDENCE_FILE"]
+    Tempfile.create("zakat-browser-evidence") do |file|
+      File.write(file.path, evidence.to_json)
+      ENV["ZAKAT_DEMO_EVIDENCE_FILE"] = file.path
+      sign_in user
+      page.current_window.resize_to(390, 844)
+      visit review_zakat_path(locale: "ar", assessment_date: finish.iso8601, account_ids: [ account.id ])
+      click_link "اعرض نتيجة الزكاة"
+      assert_selector "[data-zakat-amount]", text: "800.00 ILS"
+      click_button "احفظ مراجعة التقييم"
+      assert_selector "[data-zakat-amount]", text: "800.00 ILS"
+
+      travel 1.second
+      receipt.destroy!
+      receipt.sync_account_later
+      refresh
+      assert_text "جارٍ تحديث الأرصدة في Sure"
+      assert_no_selector "[data-zakat-amount]"
+
+      SyncJob.perform_now(account.syncs.incomplete.sole)
+      refresh
+      assert_selector "[data-zakat-amount]", text: "700.00 ILS"
+      click_button "احفظ مراجعة التقييم"
+      assert_text "800.0 → 700.00 ILS"
+    end
+  ensure
+    ENV["ZAKAT_DEMO_EVIDENCE_FILE"] = previous_evidence
+  end
 end
