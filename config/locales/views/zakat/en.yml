@@ -23,7 +23,7 @@ en:
         - How do the madhhabs differ on cash zakat?
         - Why is a personal residence excluded?
       ask: Ask the assistant
-      sources: Source: madhhab research in docs/zakat
+      sources: Documented sources:
       disclaimer: The assistant explains rules from the documented references and does not compute your amounts; figures come from the assessment result. For special cases consult a specialist.
       fallbacks:
         empty_question: Write your question first and I will answer from the documented references.

@@ -18,12 +18,22 @@
         </p>
       <% end %>
       <% if @assistant_answer %>
-        <div class="zakat-assistant-glow rounded-lg border border-primary bg-container p-3" data-zakat-assistant-answer>
-          <div class="text-sm leading-relaxed text-primary" dir="auto"><%= simple_format(@assistant_answer.text) %></div>
-          <% if @assistant_answer.status == :answered %>
-            <p class="mt-2 text-xs text-secondary"><%= t("zakat.assistant.sources") %></p>
-          <% end %>
-        </div>
+        <% if @assistant_answer.answered? %>
+          <div class="zakat-assistant-glow rounded-lg border border-primary bg-container p-3" data-zakat-assistant-answer>
+            <div class="text-sm leading-relaxed text-primary" dir="auto"><%= simple_format(@assistant_answer.text) %></div>
+            <% if @assistant_answer.sources.any? %>
+              <p class="mt-2 text-xs text-secondary">
+                <%= t("zakat.assistant.sources") %>
+                <% @assistant_answer.sources.each do |file| %>
+                  <%= link_to file, "#{Zakat::Assistant::GITHUB_BASE}/#{file}",
+                        class: "zakat-assistant-source", target: "_blank", rel: "noopener" %>
+                <% end %>
+              </p>
+            <% end %>
+          </div>
+        <% else %>
+          <%= render DS::Alert.new(message: @assistant_answer.text, variant: @assistant_answer.error? ? :error : :info) %>
+        <% end %>
       <% end %>
     </div>
   <% end %>
