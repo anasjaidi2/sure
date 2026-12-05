@@ -18,7 +18,10 @@
   <% end %>
 
   <section class="space-y-4 rounded-xl border border-primary bg-container p-4 sm:p-6" aria-labelledby="zakat-setup-title">
-    <h2 id="zakat-setup-title" class="text-lg font-semibold text-primary"><%= t("zakat.setup.title") %></h2>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 id="zakat-setup-title" class="text-lg font-semibold text-primary"><%= t("zakat.setup.title") %></h2>
+      <%= render DS::Link.new(text: t("zakat.assistant.open"), href: "#zakat-assistant-question", variant: "secondary") %>
+    </div>
     <%= styled_form_with url: review_zakat_path, method: :get, class: "space-y-4" do |form| %>
       <%= hidden_field_tag :locale, @review_params[:locale] if @review_params[:locale] %>
       <%= hidden_field_tag :demo, "1" if @demo && !@setup_error %>

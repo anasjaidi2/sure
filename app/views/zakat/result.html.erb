@@ -15,6 +15,7 @@
       <bdi dir="ltr"><%= currency %></bdi>
     </p>
   </header>
+  <%= render "zakat/assistant" %>
 
   <% if @demo %>
     <%= render DS::Alert.new(message: t("zakat.result.demo_notice")) %>

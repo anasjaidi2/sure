@@ -17,6 +17,7 @@ en:
       question_label: Your question
       question_placeholder: Ask a question or enter an amount and currency…
       ask: Ask the assistant
+      open: Ask the Zakati assistant
       conversation: Zakat conversation
       working: Preparing an answer…
       send_error: The question could not be sent. Try again.
@@ -41,6 +42,7 @@ en:
         model_refused: I could not prepare a documented answer right now. Try a more specific question, or read the cash policy and madhhab research in docs/zakat.
         model_error: The assistant is unreachable right now. Try again shortly, or read the cash policy and madhhab research in docs/zakat.
     navigation: Zakat
+    sidebar: Zakati
     preview: Preview
     policy: Hanafi cash · silver nisab
     market_prices:
