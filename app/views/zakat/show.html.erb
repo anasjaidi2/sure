@@ -1,10 +1,9 @@
 <% title t("zakat.navigation") %>
 <div class="mx-auto max-w-2xl space-y-6 pb-6" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+  <%= render "zakat/assistant" %>
+
   <header class="space-y-2">
-    <div class="flex flex-wrap items-center gap-2">
-      <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.navigation") %></h1>
-      <%= render DS::Pill.new(label: t("zakat.preview"), size: :md) %>
-    </div>
+    <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.navigation") %></h1>
     <p class="text-sm text-secondary"><%= t("zakat.setup.description") %></p>
   </header>
 

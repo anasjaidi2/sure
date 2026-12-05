@@ -1,0 +1,50 @@
+<%= turbo_frame_tag "zakat-assistant", class: "block" do %>
+  <section class="space-y-4 rounded-xl border border-primary bg-container p-4 shadow-sm sm:p-5"
+    aria-labelledby="zakat-assistant-title" data-zakat-assistant data-controller="zakat-assistant">
+    <header class="flex items-start gap-3">
+      <span class="grid size-10 shrink-0 place-items-center rounded-lg button-bg-accent text-link" aria-hidden="true">
+        <%= icon "sparkles", size: "sm", color: "current" %>
+      </span>
+      <div class="min-w-0 space-y-1">
+        <h2 id="zakat-assistant-title" class="text-base font-semibold text-primary"><%= t("zakat.assistant.title") %></h2>
+        <p class="text-sm text-secondary"><%= t("zakat.assistant.description") %></p>
+      </div>
+    </header>
+
+    <div class="zakat-assistant-thread space-y-3" role="log" tabindex="0"
+         aria-label="<%= t("zakat.assistant.conversation") %>" data-zakat-assistant-target="thread"
+         data-zakat-assistant-thread <%= "hidden" unless @assistant_question %>>
+      <% if @assistant_question %>
+        <p class="ms-auto w-fit max-w-full break-words rounded-xl bg-container-inset px-3 py-2 text-sm text-primary">
+          <bdi><%= @assistant_question %></bdi>
+        </p>
+        <%= render "zakat/assistant_answer", answer: @assistant_answer %>
+      <% end %>
+    </div>
+    <template data-zakat-assistant-target="turnTemplate">
+      <div class="space-y-3">
+        <p class="ms-auto w-fit max-w-full break-words rounded-xl bg-container-inset px-3 py-2 text-sm text-primary"><bdi></bdi></p>
+        <p class="text-sm text-secondary" role="status"><%= t("zakat.assistant.working") %></p>
+      </div>
+    </template>
+    <template data-zakat-assistant-target="errorTemplate">
+      <p class="text-sm text-destructive" role="status"><%= t("zakat.assistant.send_error") %></p>
+    </template>
+
+    <%= form_with url: assistant_zakat_path, method: :post, data: { zakat_assistant_form: true, action: "submit->zakat-assistant#sendQuestion" } do |form| %>
+      <%= hidden_field_tag :locale, @review_params[:locale] if @review_params[:locale] %>
+      <%= hidden_field_tag :demo, "1" if @demo && !@setup_error %>
+      <div class="zakat-assistant-composer flex items-center gap-2 rounded-xl border border-secondary bg-transparent p-2">
+        <%= form.label :question, t("zakat.assistant.question_label"), class: "sr-only" %>
+        <%= form.text_area :question,
+              placeholder: t("zakat.assistant.question_placeholder"),
+              maxlength: 1000, required: true, rows: 2, dir: "auto",
+              class: "zakat-assistant-input min-w-0 flex-1 border-0 bg-transparent px-2 py-1.5 text-base leading-relaxed text-primary caret-current outline-none placeholder:text-secondary focus:ring-0",
+              data: { zakat_assistant_target: "input", action: "keydown.enter->zakat-assistant#submitOnEnter" } %>
+        <%= render DS::Button.new(icon: "arrow-up", variant: :icon_inverse, type: "submit", size: :md,
+                                 aria_label: t("zakat.assistant.ask")) %>
+      </div>
+    <% end %>
+
+  </section>
+<% end %>

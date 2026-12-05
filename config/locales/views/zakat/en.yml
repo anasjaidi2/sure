@@ -11,6 +11,35 @@ en:
       back: Back to the Zakat result
       delta: Change
       reference: "Documented rule: %{reference}"
+    assistant:
+      title: Zakat assistant
+      description: Ask about the four madhhabs or estimate cash zakat.
+      question_label: Your question
+      question_placeholder: Ask a question or enter an amount and currency…
+      ask: Ask the assistant
+      conversation: Zakat conversation
+      working: Preparing an answer…
+      send_error: The question could not be sent. Try again.
+      sources: "Documented sources:"
+      calculations:
+        estimate_cash: "Estimated cash zakat: %{amount} (%{input} %{currency} × 2.5%) under Sure’s Hanafi policy. This estimate assumes the balance is eligible, the nisab and hawl conditions are met, and there is no material debt. Use the assessment to check those conditions."
+        silver_nisab: "Silver nisab: %{amount} (595 grams × %{input} %{currency} per gram). Use a documented price for pure silver on the relevant assessment date."
+        school_cash: "Estimated cash zakat under the %{school} school: %{amount} (%{input} %{currency} × 2.5%), assuming this is the eligible balance after applying the school’s conditions for nisab, hawl, and debts. %{note}"
+        schools:
+          hanafi: Hanafi
+          maliki: Maliki
+          shafii: Shafi’i
+          hanbali: Hanbali
+        school_notes:
+          hanafi: The research checks nisab at the start and end of the lunar year if some wealth remains throughout. Sure’s cash policy uses the value of 595 grams of pure silver.
+          maliki: Cash savings require a lunar year. The research describes several contemporary paper-currency nisab standards. Eligible debt and assets that cover it can affect the balance.
+          shafii: The research proposes the value of 85 grams of pure gold as a contemporary cash threshold and requires a confirmed lunar year for the eligible balance.
+          hanbali: The research proposes the lower of the gold and silver thresholds for cash, alongside a confirmed lunar year and a check for relevant debts.
+      fallbacks:
+        empty_question: Write your question first and I will answer from the documented references.
+        ai_unavailable: The AI assistant is not enabled for this family yet. A family admin can enable it in settings; you can always read the cash policy and the madhhab research in docs/zakat.
+        model_refused: I could not prepare a documented answer right now. Try a more specific question, or read the cash policy and madhhab research in docs/zakat.
+        model_error: The assistant is unreachable right now. Try again shortly, or read the cash policy and madhhab research in docs/zakat.
     navigation: Zakat
     preview: Preview
     policy: Hanafi cash · silver nisab

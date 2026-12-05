@@ -2,7 +2,7 @@ require "digest"
 
 class ZakatController < ApplicationController
   before_action :require_preview_features!
-  before_action :prepare_review, except: :market_prices
+  before_action :prepare_review, unless: :assistant_fragment?, except: :market_prices
 
   def show
     if request.path == zakat_path && request.query_parameters.except("locale").empty?
@@ -47,6 +47,21 @@ class ZakatController < ApplicationController
     raise ActiveRecord::RecordNotFound
   end
 
+  def assistant
+    question = params[:question]
+    raise ActionController::BadRequest unless question.nil? || question.is_a?(String)
+
+    no_store
+    if question
+      @assistant_answer = Zakat::Assistant.ask(question)
+      @assistant_question = question.strip.first(1000)
+    end
+    if assistant_fragment?
+      return render partial: "zakat/assistant_answer", locals: { answer: @assistant_answer }, status: question.present? ? :ok : :unprocessable_entity
+    end
+    render :show
+  end
+
   def confirm_review
     @review.apply_details(review_details)
     @confirmed = true
@@ -57,6 +72,10 @@ class ZakatController < ApplicationController
   end
 
   private
+    def assistant_fragment?
+      action_name == "assistant" && params[:chat_fragment] == "1"
+    end
+
     def prepare_review
       @demo_available = Rails.env.development? || Rails.env.test? || demo_host_match?
       @demo = params[:demo] == "1"

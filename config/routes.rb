@@ -510,6 +510,7 @@ Rails.application.routes.draw do
     get :market_prices
     get :result
     get :explanation
+    post :assistant
     post :publish_result
     post :confirm_review
   end

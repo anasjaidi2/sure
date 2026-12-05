@@ -1,0 +1,19 @@
+.zakat-assistant-composer {
+  box-shadow: 0 0 1rem color-mix(in srgb, var(--color-link) 14%, transparent);
+}
+
+.zakat-assistant-composer:focus-within {
+  border-color: var(--color-link);
+  box-shadow: 0 0 1.25rem color-mix(in srgb, var(--color-link) 28%, transparent);
+}
+
+.zakat-assistant-input {
+  resize: none;
+  field-sizing: fixed;
+}
+
+.zakat-assistant-thread {
+  max-block-size: min(55vh, 26rem);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
