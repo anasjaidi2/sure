@@ -22,8 +22,10 @@ class ZakatController < ApplicationController
     raise ActiveRecord::RecordNotFound if @demo
 
     no_store
-    sure_result(publish: true)
-    redirect_to result_zakat_path(@review_params), status: :see_other
+    revision = params[:snapshot_revision].to_s
+    result = sure_result(publish_revision: revision)
+    alert = t("zakat.result.revision_changed") unless result.dig(:snapshot, :revision) == revision
+    redirect_to result_zakat_path(@review_params), status: :see_other, alert: alert
   rescue Zakat::SureAssessment::UnavailableAccountSelection
     raise ActiveRecord::RecordNotFound
   end
@@ -119,7 +121,7 @@ class ZakatController < ApplicationController
       Zakat::ResultExplanation::Explanation.new(status, nil, nil, nil, nil, [])
     end
 
-    def sure_result(publish: false)
+    def sure_result(publish_revision: nil)
       # Authorize the review scope again. Review-only inputs do not establish
       # ownership, dated prices, or an attestation for calculation.
       @review.items if @review.account_ids
@@ -137,7 +139,7 @@ class ZakatController < ApplicationController
         silver_prices: evidence&.silver_prices || {}, demo_cash_evidence: @demo_cash_evidence,
         precision: Money::Currency.new(@review.currency).default_precision, eligible_owner: !Current.user.guest?,
         total_loss_status: :unknown)
-      publish ? assessment.publish : assessment.call
+      publish_revision.nil? ? assessment.call : assessment.publish(expected_revision: publish_revision)
     end
 
     def assessment_date(example)

@@ -45,6 +45,7 @@ en:
       confirmed: Review details confirmed for this screen. Your Sure accounts are unchanged.
     result:
       publish: "Save assessment revision"
+      revision_changed: "The assessment changed. Review the current result before saving."
       revision_delta: "Change from previous saved revision"
       why_changed: Why did it change?
       title: Zakat result

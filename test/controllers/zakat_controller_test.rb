@@ -46,7 +46,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "shows the exact daily cash snapshot and distinguishes a missing day" do
     sign_in @user
     account = accounts(:depository)
-    account.balances.create!(date: @date, currency: account.currency, balance: 10, start_cash_balance: 10)
+    account.balances.find_or_initialize_by(date: @date, currency: account.currency).update!(balance: 10, start_cash_balance: 10)
 
     get review_zakat_url, params: { locale: "en", assessment_date: @date, account_ids: [ account.id ] }
     assert_response :success
@@ -232,7 +232,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     sign_in @user
     property = accounts(:property)
     cash = accounts(:depository)
-    cash.balances.create!(date: @date, currency: cash.currency, balance: 800, start_cash_balance: 800)
+    cash.balances.find_or_initialize_by(date: @date, currency: cash.currency).update!(balance: 800, start_cash_balance: 800)
     details = { acquisition: "purchase", acquired_on: "2024-01-01", purpose_since: "2024-01-01",
       ownership_percent: "100" }
     cases = {
@@ -307,26 +307,49 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     request = { locale: "en", assessment_date: @date, account_ids: [ accounts(:depository).id ] }
     fixture = JSON.parse(Rails.root.join("docs/zakat/examples/assessment-v1.json").read)
       .fetch("cases").fetch("calculated").deep_symbolize_keys
-    Zakat::AssessmentV1.any_instance.stubs(:call).returns(
-      fixture.merge(processing_state: :ready, assessment_status: :calculated)
-    )
+    initial = fixture.merge(processing_state: :ready, assessment_status: :calculated,
+      snapshot: fixture.fetch(:snapshot).merge(source: "sure"))
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(initial)
+    first_revision = initial.dig(:snapshot, :revision)
 
     assert_no_difference "Zakat::AssessmentRevision.count" do
       get result_zakat_url, params: request
       assert_response :success
-      assert_select "form[action=?][method=post]", publish_result_zakat_path(request.merge(policy_id: @policy))
+      assert_select "form[action=?][method=post]", publish_result_zakat_path(request.merge(policy_id: @policy)) do
+        assert_select "input[type=hidden][name=snapshot_revision][value=?]", first_revision
+      end
     end
 
     assert_difference "Zakat::AssessmentRevision.count", 1 do
-      post publish_result_zakat_url, params: request
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
       assert_response :see_other
     end
 
     assert_no_difference "Zakat::AssessmentRevision.count" do
-      post publish_result_zakat_url, params: request
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
       assert_response :see_other
       follow_redirect!
       assert_response :success
+    end
+
+    corrected = initial.merge(amount: "700.0000", display_amount: "700.00",
+      snapshot: initial.fetch(:snapshot).merge(revision: "newer-revision"))
+    Zakat::AssessmentV1.any_instance.stubs(:call).returns(corrected)
+
+    assert_no_difference "Zakat::AssessmentRevision.count" do
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: first_revision)
+      assert_response :see_other
+      assert_equal "The assessment changed. Review the current result before saving.", flash[:alert]
+      follow_redirect!
+      assert_select "[data-zakat-amount]", "700.00 ILS"
+    end
+
+    assert_difference "Zakat::AssessmentRevision.count", 1 do
+      post publish_result_zakat_url, params: request.merge(snapshot_revision: corrected.dig(:snapshot, :revision))
+      assert_response :see_other
+      follow_redirect!
+      assert_select "bdi", "800.0 → 700.00 ILS"
+      assert_select "bdi", "(-100.0 ILS)"
     end
   end
 
@@ -338,7 +361,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-zakat-explanation]", "800.00 → 700.00 ILS"
     assert_includes response.body, "duplicate entry was removed"
-    assert_select "a[href=?]", result_zakat_path(context.merge(demo_case: "calculated_after_correction"))
+    assert_select "a[href=?]", result_zakat_path(context.merge(demo_case: "calculated_after_correction", policy_id: @policy))
     assert_includes response.headers.fetch("Cache-Control"), "no-store"
 
     get explanation_zakat_url, params: context.merge(demo_case: "calculated_after_correction", locale: "ar")
@@ -375,13 +398,13 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     Zakat::AssessmentV1.any_instance.stubs(:call).returns(
       fixture.merge(processing_state: :ready, assessment_status: :calculated)
     )
-    post publish_result_zakat_url, params: request
+    post publish_result_zakat_url, params: request.merge(snapshot_revision: fixture.dig(:snapshot, :revision))
     assert_response :see_other
 
     Zakat::AssessmentV1.any_instance.stubs(:call).returns(
       corrected.merge(processing_state: :ready, assessment_status: :calculated)
     )
-    post publish_result_zakat_url, params: request
+    post publish_result_zakat_url, params: request.merge(snapshot_revision: corrected.dig(:snapshot, :revision))
     assert_response :see_other
 
     get explanation_zakat_url, params: request

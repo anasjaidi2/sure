@@ -8,24 +8,33 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
       assert_equal :updating, assess.call[:processing_state]
       SyncJob.perform_now(sync)
       assert sync.reload.completed?
-      initial = assess.call(publish: true)
+      initial_revision = assess.call.dig(:snapshot, :revision)
+      initial = assess.call(publish: true, expected_revision: initial_revision)
       assert_equal "800.00", initial[:display_amount]
       assert_nil initial[:comparison]
 
       travel 1.second
       income.destroy!
       income.sync_account_later
-      assert_nil assess.call[:display_amount]
+      assert_no_difference "Zakat::AssessmentRevision.count" do
+        assert_nil assess.call(publish: true, expected_revision: initial_revision)[:display_amount]
+      end
       deletion = account.syncs.incomplete.sole
       SyncJob.perform_now(deletion)
       assert deletion.reload.completed?
+      assert_no_difference "Zakat::AssessmentRevision.count" do
+        current = assess.call(publish: true, expected_revision: initial_revision)
+        assert_equal "700.00", current[:display_amount]
+        assert_nil current[:comparison]
+      end
+      current_revision = assess.call.dig(:snapshot, :revision)
       assert_difference "Zakat::AssessmentRevision.count", 1 do
-        corrected = assess.call(publish: true)
+        corrected = assess.call(publish: true, expected_revision: current_revision)
         assert_equal "700.00", corrected[:display_amount]
         assert_equal initial.dig(:snapshot, :revision), corrected.dig(:comparison, :previous_revision)
         assert_equal BigDecimal("-100"), BigDecimal(corrected.dig(:comparison, :delta_amount))
         assert_no_difference "Zakat::AssessmentRevision.count" do
-          assert_equal corrected[:comparison], assess.call(publish: true)[:comparison]
+          assert_equal corrected[:comparison], assess.call(publish: true, expected_revision: current_revision)[:comparison]
           assert_equal corrected[:comparison], assess.call[:comparison]
         end
       end
@@ -182,11 +191,11 @@ class ZakatActualSyncTest < ActiveSupport::TestCase
       request = { assessment_date: as_of.iso8601, time_zone: "Asia/Gaza", base_currency: "ILS",
         policy_id: Zakat::CashAssessment::POLICY, account_ids: [ account.id ],
         attestation: { hawl_started_on: from.iso8601, no_material_debt: true } }
-      assess = ->(publish: false) do
+      assess = ->(publish: false, expected_revision: nil) do
         service = Zakat::SureAssessment.new(request:, assessment_id: "sync-test",
           verified_shares: { [ owner.id, account.id ] => 1 }, silver_prices: prices, precision: 2,
           eligible_owner: true, total_loss_status: :unknown)
-        publish ? service.publish : service.call
+        publish ? service.publish(expected_revision:) : service.call
       end
 
       Account::MarketDataImporter.any_instance.stubs(:import_all)

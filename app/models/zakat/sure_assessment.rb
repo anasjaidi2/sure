@@ -27,18 +27,18 @@ module Zakat
       evaluate(Current.user, Current.family, publish: false)
     end
 
-    def publish
+    def publish(expected_revision: nil)
       user = Current.user
       family = Current.family
       raise ArgumentError, "Assessment unavailable" unless user && family
       raise ArgumentError, "Unsupported zakat policy" unless @request.fetch(:policy_id) == CashAssessment::POLICY
 
-      user.with_lock { evaluate(user, family, publish: true) }
+      user.with_lock { evaluate(user, family, publish: true, expected_revision:) }
     end
 
     private
 
-      def evaluate(user, family, publish:)
+      def evaluate(user, family, publish:, expected_revision: nil)
         date = Date.iso8601(@request.fetch(:assessment_date))
         start_date = @request.dig(:attestation, :hawl_started_on)
         from = start_date ? [ Date.iso8601(start_date), date ].min : date
@@ -70,6 +70,7 @@ module Zakat
 
         return assessment({}, {}, nil).pending(:updating) unless before == after
 
+        publish = publish && (expected_revision.nil? || expected_revision == result.dig(:snapshot, :revision))
         result.merge(comparison: AssessmentRevision.comparison_for(user:, family:, result:, publish:))
       end
 
