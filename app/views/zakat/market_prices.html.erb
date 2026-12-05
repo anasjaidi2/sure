@@ -1,4 +1,9 @@
 <% title t("zakat.market_prices.title") %>
+<% unless turbo_frame_request? %>
+  <div class="mx-auto mb-6 max-w-2xl" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+    <%= render "zakat/assistant" %>
+  </div>
+<% end %>
 <%= turbo_frame_tag "zakat-market-prices", class: "block" do %>
   <section lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>" class="mx-auto max-w-2xl space-y-4 rounded-xl border border-primary bg-container p-4">
     <div class="space-y-1">

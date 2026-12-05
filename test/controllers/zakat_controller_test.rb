@@ -60,7 +60,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
     get zakat_url, params: { locale: "ar", assessment_date: @date, policy_id: @policy, demo: "1" }
     assert_response :success
-    assert_select "a[href=?]", zakat_path, text: "زكاتي"
+    assert_select "a[href=?]", zakat_path, text: "Zakati"
     assert_select "[dir=rtl][lang=ar] h1", "زكاتي"
     assert_select "input[name=assessment_date][value=?]", @date
     assert_select "option[selected][value=?]", @policy
@@ -541,10 +541,11 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
       "نصاب الفضة ٥٩٥ غرامًا (hanafi-research.md).", [ "hanafi-research.md" ])
     Zakat::Assistant.stubs(:ask).with("شو نصاب زكاة النقد؟").returns(answer)
 
-    get zakat_url, params: { locale: "en" }
+    get cash_zakat_url, params: { locale: "en" }
     assert_response :success
     assert_select "h2", text: "Zakat assistant"
     assert_select "[data-zakat-assistant-form]"
+    assert_select "a[href='#zakat-assistant-question']", text: "Ask the Zakati assistant"
 
     post assistant_zakat_url, params: { locale: "en", question: "شو نصاب زكاة النقد؟" }
     assert_response :success
@@ -570,7 +571,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "The AI assistant is not enabled"
     assert_select "[data-zakat-assistant-answer][role=status]", text: /The AI assistant is not enabled/
 
-    get zakat_url, params: { locale: "en" }
+    get cash_zakat_url, params: { locale: "en" }
     assert_response :success
     assert_select "[data-zakat-assistant-answer]", count: 0
   end

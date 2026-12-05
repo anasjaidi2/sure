@@ -2,6 +2,9 @@
   <% dialog.with_header(title: t("zakat.assets.kinds.#{@asset}"), dir: I18n.locale == :ar ? "rtl" : "ltr") %>
   <% dialog.with_body do %>
     <div class="space-y-4" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+      <%= render DS::Disclosure.new(title: t("zakat.assistant.open"), align: "left") do %>
+        <%= render "zakat/assistant", assistant_id: "zakat-asset-assistant" %>
+      <% end %>
       <% if @scenario %>
         <% mode = @scenario.mode %>
         <% cash_mode = mode == :cash || Zakat::AssetCalculator::RECEIPT_MODES.include?(mode) %>

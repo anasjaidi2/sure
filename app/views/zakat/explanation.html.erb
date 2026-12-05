@@ -13,6 +13,7 @@
       <%= t("zakat.policy") %>
     </p>
   </header>
+  <%= render "zakat/assistant" %>
 
   <section class="space-y-3 rounded-xl border border-primary bg-container p-4">
     <% if @explanation.previous_amount && @explanation.current_amount %>

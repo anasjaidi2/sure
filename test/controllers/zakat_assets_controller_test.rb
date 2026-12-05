@@ -17,17 +17,34 @@ class ZakatAssetsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
     %w[الحنفي المالكي الشافعي الحنبلي].each { |name| assert_includes response.body, name }
+    assert_select "turbo-frame#zakat-assistant + h2", text: "اختر المذهب"
+    assert_select "a[href='/zakat']", text: /Zakati/
 
     get calculator_zakat_url, params: { school: "maliki" }
     assert_select "a[href*='kind=gold']", count: 0
-    get calculator_zakat_url, params: { school: "hanafi" }
+    get calculator_zakat_url, params: { school: "hanafi", locale: "en" }
     assert_select "a[data-turbo-frame='modal'][href*='kind=gold']", 1
     assert_select "a[data-turbo-frame='modal'][href*='kind=external_cash']", 1
     assert_select "a[href^='/zakat/cash']", 1
+    assert_select "a[href='#zakat-assistant-question']", text: "Ask the Zakati assistant"
     get asset_zakat_url, params: { kind: "external_cash", scenario: "cash_available" }
     assert_response :success
     assert_select "input[name='assessment[opening_amount]']"
     assert_select "input[name='assessment[received_on]']", count: 0
+  end
+
+  test "every guided asset dialog can open the assistant in place" do
+    sign_in @user
+
+    Zakat::AssetCalculator::CHOICES.each_key do |kind|
+      get asset_zakat_url, params: { kind:, locale: "ar" }, headers: { "Turbo-Frame" => "modal" }
+      assert_response :success
+      assert_select "turbo-frame#modal details summary", text: "اسأل مساعد زكاتي"
+      assert_select "turbo-frame#zakat-asset-assistant form[action=?]", assistant_zakat_path do
+        assert_select "textarea#zakat-asset-assistant-question"
+        assert_select "input[name=locale][value=ar]"
+      end
+    end
   end
 
   test "the selected gold mode asks only its inputs and calculates in the modal" do

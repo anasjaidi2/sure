@@ -54,6 +54,9 @@ module Zakat
       adopted cash policy.
       - Answer in the same language as the question (Arabic or English), in simple
         language a beginner understands.
+      - If users are unsure which school they follow, help them understand the
+        choice and suggest asking a trusted local scholar or mufti. Never
+        infer a person's school from their name or location.
       - Cite the exact filename of every file you used, inline, like
         (hanafi-research.md). Never name a file that is not in the excerpts.
       - When the excerpts carry more than one madhhab, present each school under

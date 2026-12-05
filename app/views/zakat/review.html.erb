@@ -9,6 +9,7 @@
       <%= t("zakat.policy") %>
     </p>
   </header>
+  <%= render "zakat/assistant" %>
 
   <% if @demo %>
     <%= render DS::Alert.new(message: t("zakat.demo.notice")) %>

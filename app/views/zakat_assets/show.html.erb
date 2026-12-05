@@ -6,8 +6,12 @@
       <%= render DS::Link.new(text: t("zakat.assets.change_school"), href: calculator_zakat_path(locale: I18n.locale), variant: "secondary") %>
     <% end %>
   </header>
+  <%= render "zakat/assistant" %>
   <% if @hanafi %>
-    <h2 class="text-lg font-semibold text-primary"><%= t("zakat.assets.choose_asset") %></h2>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-lg font-semibold text-primary"><%= t("zakat.assets.choose_asset") %></h2>
+      <%= render DS::Link.new(text: t("zakat.assistant.open"), href: "#zakat-assistant-question", variant: "secondary") %>
+    </div>
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <%= render DS::Link.new(text: t("zakat.assets.cash"), href: cash_zakat_path(locale: I18n.locale), variant: "secondary", class: "justify-start py-4") %>
       <% Zakat::AssetCalculator::CHOICES.each_key do |kind| %>

@@ -17,6 +17,7 @@ ar:
       question_label: سؤالك
       question_placeholder: اكتب سؤالك أو أدخل المبلغ والعملة…
       ask: اسأل المساعد
+      open: اسأل مساعد زكاتي
       conversation: محادثة الزكاة
       working: جاري إعداد الجواب…
       send_error: تعذّر إرسال السؤال. حاول مرة ثانية.
@@ -41,6 +42,7 @@ ar:
         model_refused: ما استطعت إعداد جواب موثق الآن. حاول سؤالًا أدق، أو راجع سياسة زكاة النقد وأبحاث المذاهب في docs/zakat.
         model_error: تعذّر الوصول إلى المساعد الآن. أعد المحاولة بعد قليل، أو راجع سياسة زكاة النقد وأبحاث المذاهب في docs/zakat.
     navigation: زكاتي
+    sidebar: Zakati
     preview: تجريبي
     policy: النقد وفق المذهب الحنفي · نصاب الفضة
     market_prices:
