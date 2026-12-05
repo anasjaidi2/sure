@@ -1,0 +1,21 @@
+<% fields.each do |field| %>
+  <% label = t("zakat.assets.fields.#{field}", metal:) %>
+  <% if %i[opening_amount closing_amount].include?(field) %>
+    <% group = cash_mode ? :cash : (mode == :trade ? :trade : :metal) %>
+    <% label = t("zakat.assets.basis_fields.#{group}.#{field}", currency: @currency, metal:) %>
+  <% elsif field == :purity %>
+    <% label = t("zakat.assets.purity_fields.#{mode}") %>
+  <% end %>
+  <% if field == :receipt_recorded && fields.length > 1 %>
+    <%= form.hidden_field field, value: @inputs[field] %>
+  <% elsif %i[receipt_recorded continuity debt].include?(field) %>
+    <%= form.select field, [[t("zakat.assets.yes"), "yes"], [t("zakat.assets.no"), "no"]],
+          { label:, selected: @inputs[field], include_blank: true }, required: true %>
+  <% elsif %i[started_on assessed_on received_on].include?(field) %>
+    <%= form.date_field field, label:, value: @inputs[field], required: true %>
+  <% elsif field == :price_source %>
+    <%= form.text_field field, label:, value: @inputs[field], maxlength: 120, required: true %>
+  <% else %>
+    <%= form.text_field field, label:, value: @inputs[field], inputmode: "decimal", maxlength: 19, required: true %>
+  <% end %>
+<% end %>
