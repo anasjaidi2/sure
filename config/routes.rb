@@ -502,6 +502,9 @@ Rails.application.routes.draw do
   resource :plan, only: :show
 
   resource :zakat, only: :show, controller: "zakat" do
+    get :calculator, to: "zakat_assets#show"
+    get :asset, to: "zakat_assets#edit"
+    post :calculate_asset, to: "zakat_assets#calculate"
     get :review
     get :result
     get :explanation

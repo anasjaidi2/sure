@@ -133,6 +133,105 @@ en:
       notice: Demo data. These example assets and balances are separate from your accounts.
       source: Sample assessment
       empty_html: "Sample balances are available for %{date}."
+    assets:
+      title: Zakat calculator by asset
+      choose_school: Choose your school of law
+      change_school: Change school
+      choose_asset: What would you like to assess?
+      choose_case: Choose the situation that applies.
+      change_case: Choose a different situation
+      unavailable: Coming later
+      cash: Cash and Sure balances
+      calculate: Calculate Zakat
+      continue: Continue
+      "yes": Yes
+      "no": No
+      grams: grams of pure metal
+      scope: Separate estimate for the chosen asset using the contemporary proportional Hanafi method. Exclude stones from metal weight and use valuations and prices on the opening date and anniversary.
+      receipt_scope: Include the remaining payment and any other eligible cash in this scope once. If the payment was received during an existing hawl, use the cash actually owned at its start.
+      partial_formula: "Eligible basis %{basis} × 2.5%. This result covers this selection. Combining other assets may change the assessment."
+      rules: Hanafi research rules
+      source: Read the research
+      schools:
+        hanafi: Hanafi
+        maliki: Maliki
+        shafii: Shafii
+        hanbali: Hanbali
+      kinds:
+        gold: Gold
+        silver: Silver
+        vehicle: Vehicle
+        property: Property
+        receivables: Debts and installments
+        investments: Shares, funds and digital assets
+        inventory: Trade inventory
+        other: Other asset
+      cases:
+        owned_weight: Metal I own by weight and purity, including jewelry
+        owned_value: Gold I own with a known value
+        trader: I trade gold
+        personal: For personal use
+        work: Work equipment such as a taxi or delivery vehicle
+        rental: I rent it out and receive payment
+        sold: I sold my personal vehicle and received payment
+        sold_trade: I sold a vehicle from trade inventory and received payment
+        trading: Purchased for trade and resale
+        mixed: Mixed use or changed purpose
+        received: I received a debt or installment payment
+        unpaid: Outstanding receivable
+        mortgage: Mortgage or installments I owe
+        income: Held for income or Zakat already paid by the issuer
+        digital: Digital currency or asset
+        other: Crops, livestock or another asset
+      review_needed:
+        mixed: Review the use of each part, the date the purpose changed, and your ownership share.
+        unpaid: Review the debt type, dates, collectibility and any payment received.
+        mortgage: Identify due principal, deferred amounts and interest, then apply an approved deduction policy.
+        income: Provide the issuer’s eligible assets or proof of the amount paid for your share and the relevant year.
+      fields:
+        opening_weight: Metal weight without stones at the start of the hawl (g)
+        closing_weight: Metal weight without stones at the anniversary (g)
+        purity: Same purity at both dates (gold out of 24, silver out of 1,000)
+        opening_amount: Value at the start of the hawl in the assessment currency
+        closing_amount: Value at the anniversary in the assessment currency
+        opening_price: Pure metal price per gram at the start (gold for gold, silver for cash and trade)
+        closing_price: Pure metal price per gram at the anniversary (gold for gold, silver for cash and trade)
+        price_source: Source for the two dated quotes
+        started_on: Date the hawl began
+        assessed_on: Assessment date
+        received_on: Date payment was received
+        share_percent: Ownership share at both dates (%)
+        continuity: Did some of the eligible amount remain throughout the hawl?
+        debt: Is there a debt that affects this assessment?
+        receipt_recorded: Is the payment already included in a Sure balance?
+      reasons:
+        principal_exempt: The asset value is excluded for the selected use. Any received income is reviewed as cash.
+        policy_review: Ownership, purpose or the debt policy needs review before an amount can be shown.
+        policy_unavailable: This asset policy is inactive. This asset cannot be included in a confirmed assessment.
+        receipt_in_sure: The payment is represented in Sure. Use the cash assessment so it is counted once through the balance.
+        receipt_recorded: Specify whether the payment is already in Sure.
+        started_on: Enter the date the hawl began.
+        assessed_on: Enter a valid assessment date on or before today and within the stated cycle.
+        anniversary_uncertain: The hawl anniversary needs a confirmed date.
+        hawl_incomplete: This hawl has not completed yet.
+        use_anniversary: Enter the actual anniversary and asset values for that date.
+        received_on: Enter the actual receipt date on or before the assessment.
+        debt_review: The effect of the debt must be reviewed before an amount can be shown.
+        debt: Specify whether a debt affects the assessment.
+        continuity_review: A new hawl start needs evidence if the whole amount was depleted.
+        continuity: Confirm whether some wealth remained through the hawl.
+        share_percent: Enter an ownership share greater than zero and no more than 100%.
+        opening_weight: Enter the opening weight.
+        closing_weight: Enter the anniversary weight.
+        purity: Enter the verified metal purity.
+        opening_amount: Enter the documented opening value.
+        closing_amount: Enter the documented value at the anniversary.
+        opening_price: Enter the opening pure metal price per gram.
+        closing_price: Enter the anniversary pure metal price per gram.
+        price_source: Enter the source for the two dated quotes.
+        opening_below_nisab: This asset alone did not meet the opening nisab. Check other eligible assets or the date it was first reached.
+        combined_nisab_review: This asset alone is below the closing nisab. Review the rules for combining assets before confirming an amount or zero.
+        eligible_basis: An estimate was calculated for this part of your wealth.
     errors:
       invalid_policy: Select an available Zakat policy.
       invalid_date: Enter a valid assessment date.

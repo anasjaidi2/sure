@@ -1,0 +1,56 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t("zakat.assets.kinds.#{@asset}"), dir: I18n.locale == :ar ? "rtl" : "ltr") %>
+  <% dialog.with_body do %>
+    <div class="space-y-4" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+      <% if @scenario %>
+        <%= render DS::Link.new(text: t("zakat.assets.change_case"), href: asset_zakat_path(kind: @asset, locale: I18n.locale),
+              frame: "modal", variant: "secondary") %>
+        <p class="font-medium text-primary"><%= t("zakat.assets.cases.#{@scenario_key}") %></p>
+        <% if @result %>
+          <%= render DS::Alert.new(message: t("zakat.assets.reasons.#{@result.reason}"), live: :status) %>
+          <% if @result.reason == :policy_review %>
+            <p class="text-sm text-secondary"><%= t("zakat.assets.review_needed.#{@scenario_key}") %></p>
+          <% end %>
+          <% if @result.amount %>
+            <p class="text-2xl font-semibold text-primary" data-asset-zakat-amount>
+              <bdi dir="ltr"><%= @result.amount.is_a?(BigDecimal) ? @result.amount.to_s("F") : @result.amount %></bdi>
+              <%= @result.unit == :grams ? t("zakat.assets.grams") : @result.unit %>
+            </p>
+          <% end %>
+          <% if @result.status == :calculated %>
+            <p class="text-sm text-secondary"><%= t("zakat.assets.partial_formula", basis: @result.basis.to_s("F")) %></p>
+          <% elsif @result.status == :represented_in_cash %>
+            <%= render DS::Link.new(text: t("zakat.assets.cash"), href: zakat_path(locale: I18n.locale), frame: "_top", variant: "primary") %>
+          <% end %>
+          <p class="text-sm text-secondary">
+            <%= t("zakat.assets.rules") %> <bdi dir="ltr"><%= @result.rule_ids.join(", ") %></bdi>
+            <%= render DS::Link.new(text: t("zakat.assets.source"),
+                  href: "https://github.com/anasjaidi2/sure/blob/c0166e352df94fe190eaec349c15a43b2849dff9/docs/zakat/hanafi-research.md") %>
+          </p>
+        <% end %>
+        <% fields = Zakat::AssetCalculator.fields(@scenario.mode, receipt_recorded: @inputs[:receipt_recorded]) %>
+        <% if fields.any? && @result&.status != :represented_in_cash %>
+          <% if @scenario.mode == :receipt %>
+            <p class="text-sm text-secondary"><%= t("zakat.assets.receipt_scope") %></p>
+          <% else %>
+            <p class="text-sm text-secondary"><%= t("zakat.assets.scope") %></p>
+          <% end %>
+          <%= styled_form_with scope: :assessment, url: calculate_asset_zakat_path(kind: @asset, scenario: @scenario_key, locale: I18n.locale),
+                class: "space-y-4", data: { turbo_frame: "modal" } do |form| %>
+            <%= render "fields", form:, fields: %>
+            <% button = fields == [ :receipt_recorded ] ? :continue : :calculate %>
+            <%= form.submit t("zakat.assets.#{button}") %>
+          <% end %>
+        <% end %>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t("zakat.assets.choose_case") %></p>
+        <div class="grid gap-2">
+          <% @scenarios.each_key do |scenario| %>
+            <%= render DS::Link.new(text: t("zakat.assets.cases.#{scenario}"),
+                  href: asset_zakat_path(kind: @asset, scenario:, locale: I18n.locale), frame: "modal", variant: "secondary") %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

@@ -8,6 +8,8 @@
     <p class="text-sm text-secondary"><%= t("zakat.setup.description") %></p>
   </header>
 
+  <%= render DS::Link.new(text: t("zakat.assets.title"), href: calculator_zakat_path(locale: I18n.locale), variant: "primary") unless @demo %>
+
   <% if @demo %>
     <%= render DS::Alert.new(message: t("zakat.demo.notice")) %>
   <% end %>
