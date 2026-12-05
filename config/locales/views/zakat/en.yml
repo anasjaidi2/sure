@@ -14,6 +14,21 @@ en:
     navigation: Zakat
     preview: Preview
     policy: Hanafi cash · silver nisab
+    market_prices:
+      title: Market prices for the assessment date
+      open: Show market prices
+      gold: Gold
+      silver: Silver
+      dollar: US dollar
+      usd_per_ounce: "%{amount} USD per troy ounce"
+      ils_per_gram: "%{amount} ILS per gram"
+      ils_per_dollar: "%{amount} ILS per USD"
+      sources: Historical market and exchange rate sources
+      bank_of_israel: Bank of Israel
+      status:
+        missing: No price is available for this date.
+        unconfigured: The metals feed is awaiting configuration.
+        unavailable: The price service is temporarily unavailable.
     setup:
       title: Set up your assessment
       description: Choose a policy and date, then review the assets Sure can see for this assessment.

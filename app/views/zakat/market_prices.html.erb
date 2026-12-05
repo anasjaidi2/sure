@@ -1,0 +1,41 @@
+<% title t("zakat.market_prices.title") %>
+<%= turbo_frame_tag "zakat-market-prices", class: "block" do %>
+  <section lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>" class="mx-auto max-w-2xl space-y-4 rounded-xl border border-primary bg-container p-4">
+    <div class="space-y-1">
+      <h2 class="text-lg font-semibold text-primary"><%= t("zakat.market_prices.title") %></h2>
+      <p class="text-sm text-secondary">
+        <time datetime="<%= @market_prices.date.iso8601 %>" dir="ltr"><%= format_date(@market_prices.date, :long) %></time>
+      </p>
+    </div>
+    <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <% %i[gold silver].each do |metal| %>
+        <% quote = @market_prices.public_send(metal) %>
+        <div>
+          <dt class="font-medium text-primary"><%= t("zakat.market_prices.#{metal}") %></dt>
+          <% if quote %>
+            <dd><%= t("zakat.market_prices.usd_per_ounce", amount: number_with_precision(quote, precision: 4, strip_insignificant_zeros: true)) %></dd>
+            <% if (per_gram = @market_prices.ils_per_gram(quote)) %>
+              <dd class="text-sm text-secondary"><%= t("zakat.market_prices.ils_per_gram", amount: number_with_precision(per_gram, precision: 2)) %></dd>
+            <% end %>
+          <% else %>
+            <dd class="text-sm text-secondary"><%= t("zakat.market_prices.status.#{@market_prices.metals_status == :available ? :missing : @market_prices.metals_status}") %></dd>
+          <% end %>
+        </div>
+      <% end %>
+      <div>
+        <dt class="font-medium text-primary"><%= t("zakat.market_prices.dollar") %></dt>
+        <% if @market_prices.usd_ils %>
+          <dd><%= t("zakat.market_prices.ils_per_dollar", amount: number_with_precision(@market_prices.usd_ils, precision: 4, strip_insignificant_zeros: true)) %></dd>
+        <% else %>
+          <dd class="text-sm text-secondary"><%= t("zakat.market_prices.status.#{@market_prices.fx_status}") %></dd>
+        <% end %>
+      </div>
+    </dl>
+    <p class="text-sm text-secondary">
+      <%= t("zakat.market_prices.sources") %>
+      <%= link_to "Metals.Dev", "https://metals.dev/docs#timeseries-endpoint", class: "underline" %>
+      <span aria-hidden="true">·</span>
+      <%= link_to t("zakat.market_prices.bank_of_israel"), "https://www.boi.org.il/en/economic-roles/financial-markets/exchange-rates/", class: "underline" %>
+    </p>
+  </section>
+<% end %>

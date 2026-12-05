@@ -503,6 +503,7 @@ Rails.application.routes.draw do
 
   resource :zakat, only: :show, controller: "zakat" do
     get :review
+    get :market_prices
     get :result
     get :explanation
     post :publish_result

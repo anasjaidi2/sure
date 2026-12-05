@@ -2,13 +2,20 @@ require "digest"
 
 class ZakatController < ApplicationController
   before_action :require_preview_features!
-  before_action :prepare_review
+  before_action :prepare_review, except: :market_prices
 
   def show
   end
 
   def review
     @review.items
+  end
+
+  def market_prices
+    date = assessment_date(nil)
+    return head :unprocessable_entity if date.nil? || date.future?
+
+    @market_prices = Zakat::MarketPrices.new(date:).call
   end
 
   def result

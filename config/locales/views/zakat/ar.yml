@@ -14,6 +14,21 @@ ar:
     navigation: زكاتي
     preview: تجريبي
     policy: النقد وفق المذهب الحنفي · نصاب الفضة
+    market_prices:
+      title: أسعار السوق لتاريخ التقييم
+      open: اعرض أسعار السوق
+      gold: الذهب
+      silver: الفضة
+      dollar: الدولار الأمريكي
+      usd_per_ounce: "%{amount} دولار للأونصة الترويسية"
+      ils_per_gram: "%{amount} شيكل للغرام"
+      ils_per_dollar: "%{amount} شيكل لكل دولار"
+      sources: مصادر الأسعار التاريخية والصرف
+      bank_of_israel: بنك إسرائيل
+      status:
+        missing: لا يتوفر سعر لهذا التاريخ.
+        unconfigured: مصدر أسعار المعادن بانتظار الإعداد.
+        unavailable: خدمة الأسعار غير متاحة مؤقتًا.
     setup:
       title: إعداد التقييم
       description: اختر سياسة الزكاة وتاريخ التقييم، ثم راجع الأموال المتاحة لهذا التقييم في Sure.
