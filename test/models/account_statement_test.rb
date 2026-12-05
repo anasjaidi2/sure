@@ -630,6 +630,7 @@ class AccountStatementTest < ActiveSupport::TestCase
     assert_equal "labels", statement.sanitized_parser_output.dig("pdf", "balances_source")
     assert_equal({ "amount" => "435.88", "side" => "credit", "currency" => "$" },
                  statement.sanitized_parser_output.dig("pdf", "balance_readings", "labels", "closing_balance"))
+    assert_equal :statement, statement.closing_balance_provenance
   end
 
   test "stores a DR closing balance on a depository account as overdrawn" do

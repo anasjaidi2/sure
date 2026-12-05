@@ -2,13 +2,23 @@ require "digest"
 
 class ZakatController < ApplicationController
   before_action :require_preview_features!
-  before_action :prepare_review, unless: :assistant_fragment?
+  before_action :prepare_review, unless: :assistant_fragment?, except: :market_prices
 
   def show
+    if request.path == zakat_path && request.query_parameters.except("locale").empty?
+      redirect_to calculator_zakat_path(locale: locale_from_param)
+    end
   end
 
   def review
     @review.items
+  end
+
+  def market_prices
+    date = assessment_date(nil)
+    return head :unprocessable_entity if date.nil? || date.future?
+
+    @market_prices = Zakat::MarketPrices.new(date:).call
   end
 
   def result
@@ -186,7 +196,7 @@ class ZakatController < ApplicationController
 
       details.each_pair.to_h do |id, fields|
         raise Zakat::AssessmentReview::InvalidDetails unless fields.is_a?(ActionController::Parameters)
-        keys = %i[purpose ownership_percent acquired_on acquisition purpose_since]
+        keys = %i[purpose ownership_percent acquired_on acquisition purpose_since closing_balance]
         unless keys.all? { |key| fields[key].nil? || fields[key].is_a?(String) }
           raise Zakat::AssessmentReview::InvalidDetails
         end

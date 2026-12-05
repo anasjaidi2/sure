@@ -12,7 +12,7 @@ module Zakat
     }.freeze
 
     def initialize(request:, assessment_id:, snapshot:, accounts:, rates:, silver_prices:,
-                   precision:, eligible_owner:, total_loss_status:, properties: {})
+                   precision:, eligible_owner:, total_loss_status:, properties: {}, in_transit: false)
       @request = request
       @assessment_id = assessment_id
       @snapshot = snapshot
@@ -23,6 +23,7 @@ module Zakat
       @eligible_owner = eligible_owner
       @total_loss_status = total_loss_status
       @properties = properties
+      @in_transit = in_transit
     end
 
     def call
@@ -71,6 +72,12 @@ module Zakat
         status = :needs_review
         reason = :property_purpose_ambiguous
       end
+      if @in_transit && %i[calculated not_due].include?(status)
+        status = :needs_review
+        reason = :transfer_reconciliation_required
+      end
+      reasons = status == :calculated ? [] : [ reason ]
+      reasons |= [ :transfer_reconciliation_required ] if @in_transit
       definitive = %i[calculated not_due].include?(status)
       missing = items.filter_map do |entry|
         code = entry[:reason_codes].first
@@ -97,7 +104,7 @@ module Zakat
           started_on: start&.iso8601, anniversary_on: anniversary&.iso8601 },
         formula: { id: :eligible_cash_times_rate, rate: decimal(CashAssessment::RATE), reference_ids: [ REFERENCES.first ] },
         items:, exchange_rates: evidence.values.flat_map(&:values).filter_map { |row| row[:exchange_rate] }.uniq,
-        reason_codes: status == :calculated ? [] : [ reason ], missing_fields: missing,
+        reason_codes: reasons, missing_fields: missing,
         reference_ids: REFERENCES, comparison: nil
       )
     end

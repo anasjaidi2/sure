@@ -7,6 +7,8 @@
     <p class="text-sm text-secondary"><%= t("zakat.setup.description") %></p>
   </header>
 
+  <%= render DS::Link.new(text: t("zakat.assets.title"), href: calculator_zakat_path(locale: I18n.locale), variant: "primary") unless @demo %>
+
   <% if @demo %>
     <%= render DS::Alert.new(message: t("zakat.demo.notice")) %>
   <% end %>
@@ -35,7 +37,7 @@
   </section>
 
   <% if @demo %>
-    <%= render DS::Link.new(text: t("zakat.demo.exit"), href: zakat_path(locale: @review_params[:locale]), variant: "secondary") %>
+    <%= render DS::Link.new(text: t("zakat.demo.exit"), href: cash_zakat_path(locale: @review_params[:locale]), variant: "secondary") %>
   <% elsif @demo_available %>
     <%= render DS::Link.new(text: t("zakat.demo.open"), href: zakat_path(demo: "1", locale: @review_params[:locale]), variant: "secondary") %>
   <% end %>

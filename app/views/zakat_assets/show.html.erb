@@ -1,0 +1,31 @@
+<% title t("zakat.assets.title") %>
+<div class="mx-auto max-w-2xl space-y-6 pb-6" lang="<%= I18n.locale %>" dir="<%= I18n.locale == :ar ? "rtl" : "ltr" %>">
+  <header class="space-y-2">
+    <h1 class="text-2xl font-semibold text-primary"><%= t("zakat.assets.title") %></h1>
+    <% if @hanafi %>
+      <%= render DS::Link.new(text: t("zakat.assets.change_school"), href: calculator_zakat_path(locale: I18n.locale), variant: "secondary") %>
+    <% end %>
+  </header>
+  <% if @hanafi %>
+    <h2 class="text-lg font-semibold text-primary"><%= t("zakat.assets.choose_asset") %></h2>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <%= render DS::Link.new(text: t("zakat.assets.cash"), href: cash_zakat_path(locale: I18n.locale), variant: "secondary", class: "justify-start py-4") %>
+      <% Zakat::AssetCalculator::CHOICES.each_key do |kind| %>
+        <% scenario = kind == :external_cash ? :cash_available : nil %>
+        <%= render DS::Link.new(text: t("zakat.assets.kinds.#{kind}"), href: asset_zakat_path(kind:, scenario:, locale: I18n.locale),
+              frame: "modal", variant: "secondary", class: "justify-start py-4") %>
+      <% end %>
+    </div>
+  <% else %>
+    <h2 class="text-lg font-semibold text-primary"><%= t("zakat.assets.choose_school") %></h2>
+    <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <li><%= render DS::Link.new(text: t("zakat.assets.schools.hanafi"), href: calculator_zakat_path(school: "hanafi", locale: I18n.locale), variant: "primary") %></li>
+      <% %i[maliki shafii hanbali].each do |school| %>
+        <li class="flex flex-wrap items-center gap-2 text-secondary">
+          <span><%= t("zakat.assets.schools.#{school}") %></span>
+          <%= render DS::Pill.new(label: t("zakat.assets.unavailable")) %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

@@ -43,6 +43,21 @@ en:
     navigation: Zakat
     preview: Preview
     policy: Hanafi cash · silver nisab
+    market_prices:
+      title: Market prices for the assessment date
+      open: Show market prices
+      gold: Gold
+      silver: Silver
+      dollar: US dollar
+      usd_per_ounce: "%{amount} USD per troy ounce"
+      ils_per_gram: "%{amount} ILS per gram"
+      ils_per_dollar: "%{amount} ILS per USD"
+      sources: Historical market and exchange rate sources
+      bank_of_israel: Bank of Israel
+      status:
+        missing: No price is available for this date.
+        unconfigured: The metals feed is awaiting configuration.
+        unavailable: The price service is temporarily unavailable.
     setup:
       title: Set up your assessment
       description: Choose a policy and date, then review the assets Sure can see for this assessment.
@@ -60,6 +75,13 @@ en:
       selected_scope: This review covers the selected accounts only.
       source: Sure daily balance
       missing_balance: No balance is recorded for this account on the selected date.
+      manual_balance: "Enter closing balance for this date (%{currency})"
+      historical_evidence:
+        statement: "Statement closing balance for review"
+        manual: "Manually edited closing balance for review"
+        unknown: "Closing balance for review (source unknown)"
+        attestation: "User-reported closing balance for review"
+        conflict: "The closing balances provided for this date disagree."
       empty_title: No assets to review
       empty_description: The preview lists accessible cash accounts and properties.
       purpose: Property purpose
@@ -126,6 +148,7 @@ en:
         ownership_share_missing: The ownership share has not been verified.
         property_purpose_ambiguous: Verify the property purpose before including it in the assessment.
         missing_start_date: Provide the date the hawl started.
+        transfer_reconciliation_required: Review the transfer that posted on different dates before calculating the amount.
         hawl_evidence_missing: The balance history or evidence of continuity is incomplete.
         missing_endpoint_balance: A required balance at the start or end of the hawl is missing.
         missing_silver_price: A dated price for pure silver is missing.
@@ -162,6 +185,130 @@ en:
       notice: Demo data. These example assets and balances are separate from your accounts.
       source: Sample assessment
       empty_html: "Sample balances are available for %{date}."
+    assets:
+      title: Zakat calculator by asset
+      choose_school: Choose your school of law
+      change_school: Change school
+      choose_asset: What would you like to assess?
+      choose_case: Choose the situation that applies.
+      change_case: Choose a different situation
+      unavailable: Coming later
+      cash: Cash in Sure accounts
+      calculate: Calculate Zakat
+      continue: Continue
+      "yes": Yes
+      "no": No
+      grams: grams of pure metal
+      scope: "Estimate for the metal you own. Exclude stones from the weight or value and enter both the opening and anniversary figures."
+      trade_scope: "Enter the market value of your trade assets at the opening and anniversary, in the assessment currency."
+      external_cash_scope: Enter available cash outside Sure at the opening and anniversary. Funds already recorded in Sure belong to the connected cash assessment.
+      cash_nisab_hint: "The silver price sets the cash nisab threshold."
+      receipt_scope: Include the remaining payment and any other eligible cash in this scope once. If the payment was received during an existing hawl, use the cash actually owned at its start.
+      partial_formula: "Eligible basis %{basis} × 2.5%. This result covers this selection. Combining other assets may change the assessment."
+      rules: Hanafi research rules
+      source: Read the research
+      schools:
+        hanafi: Hanafi
+        maliki: Maliki
+        shafii: Shafii
+        hanbali: Hanbali
+      kinds:
+        external_cash: Cash outside Sure
+        gold: Gold
+        silver: Silver
+        vehicle: Vehicle
+        property: Property
+        receivables: Debts and installments
+        investments: Shares, funds and digital assets
+        inventory: Trade inventory
+        other: Other asset
+      cases:
+        cash_available: Cash I own outside my Sure accounts
+        owned_weight: Metal I own by weight and purity, including jewelry
+        owned_value: Gold I own with a known value
+        silver_value: Silver I own with a known value
+        trader: I trade gold
+        personal: For personal use
+        work: Work equipment such as a taxi or delivery vehicle
+        rental: I rent it out and receive payment
+        sold: I sold my personal vehicle and received payment
+        sold_trade: I sold a vehicle from trade inventory and received payment
+        trading: Purchased for trade and resale
+        mixed: Mixed use or changed purpose
+        received: I received a debt or installment payment
+        unpaid: Outstanding receivable
+        mortgage: Mortgage or installments I owe
+        trade_shares: Shares purchased for trade
+        trade_fund: Fund or ETF units held for trade
+        income: Held for income or Zakat already paid by the issuer
+        digital: Digital currency or asset
+        crops: Crops or agricultural produce
+        livestock: Livestock
+        extracts: An extracted mineral or buried treasure
+        other: Another asset
+      review_needed:
+        trade_fund: Provide the fund composition, a unit price source and an approved valuation method.
+        mixed: Review the use of each part, the date the purpose changed, and your ownership share.
+        unpaid: Review the debt type, dates, collectibility and any payment received.
+        mortgage: Identify due principal, deferred amounts and interest, then apply an approved deduction policy.
+        income: Provide the issuer’s eligible assets or proof of the amount paid for your share and the relevant year.
+      metals:
+        gold: "pure gold"
+        silver: "pure silver"
+      basis_fields:
+        cash:
+          opening_amount: "Eligible cash balance at the start of the hawl (%{currency})"
+          closing_amount: "Eligible cash remaining at the anniversary (%{currency})"
+        trade:
+          opening_amount: "Market value of trade assets at the start of the hawl (%{currency})"
+          closing_amount: "Market value of trade assets at the anniversary (%{currency})"
+        metal:
+          opening_amount: "Value of %{metal} at the start of the hawl (%{currency})"
+          closing_amount: "Value of %{metal} at the anniversary (%{currency})"
+      purity_fields:
+        gold_weight: "Gold karat on both dates (out of 24)"
+        silver_weight: "Silver purity on both dates (out of 1,000)"
+      fields:
+        opening_weight: Metal weight without stones at the start of the hawl (g)
+        closing_weight: Metal weight without stones at the anniversary (g)
+        opening_price: "Price per gram of %{metal} at the start of the hawl"
+        closing_price: "Price per gram of %{metal} at the anniversary"
+        price_source: "Source for the dated %{metal} prices"
+        started_on: Date the hawl began
+        assessed_on: Assessment date
+        received_on: Date payment was received
+        share_percent: Ownership share at both dates (%)
+        continuity: Did some of the eligible amount remain throughout the hawl?
+        debt: Is there a debt that affects this assessment?
+        receipt_recorded: Is the payment already included in a Sure balance?
+      reasons:
+        principal_exempt: The asset value is excluded for the selected use. Any received income is reviewed as cash.
+        policy_review: Ownership, purpose or the debt policy needs review before an amount can be shown.
+        policy_unavailable: This asset policy is inactive. This asset cannot be included in a confirmed assessment.
+        receipt_in_sure: The payment is represented in Sure. Use the cash assessment so it is counted once through the balance.
+        receipt_recorded: Specify whether the payment is already in Sure.
+        started_on: Enter the date the hawl began.
+        assessed_on: Enter a valid assessment date on or before today and within the stated cycle.
+        anniversary_uncertain: The hawl anniversary needs a confirmed date.
+        hawl_incomplete: This hawl has not completed yet.
+        use_anniversary: Enter the actual anniversary and asset values for that date.
+        received_on: Enter the actual receipt date on or before the assessment.
+        debt_review: The effect of the debt must be reviewed before an amount can be shown.
+        debt: Specify whether a debt affects the assessment.
+        continuity_review: A new hawl start needs evidence if the whole amount was depleted.
+        continuity: Confirm whether some wealth remained through the hawl.
+        share_percent: Enter an ownership share greater than zero and no more than 100%.
+        opening_weight: Enter the opening weight.
+        closing_weight: Enter the anniversary weight.
+        purity: Enter the verified metal purity.
+        opening_amount: Enter the documented opening value.
+        closing_amount: Enter the documented value at the anniversary.
+        opening_price: "Enter the price per gram of %{metal} at the start of the hawl."
+        closing_price: "Enter the price per gram of %{metal} at the anniversary."
+        price_source: "Enter the source for %{metal} prices on both dates."
+        opening_below_nisab: This asset alone did not meet the opening nisab. Check other eligible assets or the date it was first reached.
+        combined_nisab_review: This asset alone is below the closing nisab. Review the rules for combining assets before confirming an amount or zero.
+        eligible_basis: An estimate was calculated for this part of your wealth.
     errors:
       invalid_policy: Select an available Zakat policy.
       invalid_date: Enter a valid assessment date.
