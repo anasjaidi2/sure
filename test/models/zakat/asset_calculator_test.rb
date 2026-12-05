@@ -81,6 +81,7 @@ class ZakatAssetCalculatorTest < ActiveSupport::TestCase
     assert_equal :needs_review, calculate(:receivables, :unpaid).status
     assert_equal :needs_review, calculate(:receivables, :mortgage).status
     assert_equal :needs_review, calculate(:investments, :income).status
+    assert_equal :needs_review, calculate(:investments, :trade_fund).status
     assert_equal :unsupported, calculate(:investments, :digital).status
     assert_nil calculate(:other, :other).amount
   end

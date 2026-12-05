@@ -11,7 +11,10 @@ module Zakat
         owned_value: Scenario.new(:gold_value, %w[R01 R11 R12 R13 R14]),
         trader: Scenario.new(:trade, %w[R01 R04 R07 R16])
       },
-      silver: { owned_weight: Scenario.new(:silver_weight, %w[R01 R11 R12 R13 R14]) },
+      silver: {
+        owned_weight: Scenario.new(:silver_weight, %w[R01 R11 R12 R13 R14]),
+        silver_value: Scenario.new(:silver_value, %w[R01 R11 R12 R13 R14])
+      },
       vehicle: {
         personal: Scenario.new(:excluded, %w[R17]),
         work: Scenario.new(:receipt, %w[R17 R19]),
@@ -33,12 +36,18 @@ module Zakat
         mortgage: Scenario.new(:review, %w[R20 R21 R22])
       },
       investments: {
-        trading: Scenario.new(:trade, %w[R01 R27]),
+        trade_shares: Scenario.new(:trade, %w[R01 R27]),
+        trade_fund: Scenario.new(:review, %w[R31]),
         income: Scenario.new(:review, %w[R28 R29 R30 R31]),
         digital: Scenario.new(:unsupported, %w[R34])
       },
       inventory: { trading: Scenario.new(:trade, %w[R01 R07 R16]) },
-      other: { other: Scenario.new(:unsupported, %w[R32 R35 R36 R37 R38 R39 R40 R41 R42 R43]) }
+      other: {
+        crops: Scenario.new(:unsupported, %w[R36 R37 R38]),
+        livestock: Scenario.new(:unsupported, %w[R39 R40]),
+        extracts: Scenario.new(:unsupported, %w[R41 R42]),
+        other: Scenario.new(:unsupported, %w[R32 R35 R43])
+      }
     }.transform_values(&:freeze).freeze
 
     COMMON_FIELDS = %i[started_on assessed_on share_percent continuity debt].freeze
@@ -50,7 +59,7 @@ module Zakat
     def self.fields(mode, receipt_recorded: nil)
       case mode
       when :gold_weight, :silver_weight then METAL_FIELDS + COMMON_FIELDS
-      when :gold_value, :trade then MONEY_FIELDS + COMMON_FIELDS
+      when :gold_value, :silver_value, :trade then MONEY_FIELDS + COMMON_FIELDS
       when :receipt
         receipt_recorded == "no" ? [ :receipt_recorded, :received_on ] + MONEY_FIELDS + COMMON_FIELDS : [ :receipt_recorded ]
       else []

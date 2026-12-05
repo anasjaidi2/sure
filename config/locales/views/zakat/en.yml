@@ -169,6 +169,7 @@ en:
       cases:
         owned_weight: Metal I own by weight and purity, including jewelry
         owned_value: Gold I own with a known value
+        silver_value: Silver I own with a known value
         trader: I trade gold
         personal: For personal use
         work: Work equipment such as a taxi or delivery vehicle
@@ -180,13 +181,21 @@ en:
         received: I received a debt or installment payment
         unpaid: Outstanding receivable
         mortgage: Mortgage or installments I owe
+        trade_shares: Shares purchased for trade
+        trade_fund: Fund or ETF units held for trade
         income: Held for income or Zakat already paid by the issuer
         digital: Digital currency or asset
-        other: Crops, livestock or another asset
+        crops: Crops or agricultural produce
+        livestock: Livestock
+        extracts: An extracted mineral or buried treasure
+        other: Another asset
       review_needed:
+        trade_fund: Provide the fund composition, a unit price source and an approved valuation method.
         mixed: Review the use of each part, the date the purpose changed, and your ownership share.
         unpaid: Review the debt type, dates, collectibility and any payment received.
         mortgage: Identify due principal, deferred amounts and interest, then apply an approved deduction policy.
+        trade_shares: Shares purchased for trade
+        trade_fund: Fund or ETF units held for trade
         income: Provide the issuer’s eligible assets or proof of the amount paid for your share and the relevant year.
       fields:
         opening_weight: Metal weight without stones at the start of the hawl (g)
