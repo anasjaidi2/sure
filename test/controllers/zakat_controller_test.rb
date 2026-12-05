@@ -23,6 +23,38 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  test "loads market prices for the selected review date" do
+    sign_in @user
+    date = Date.new(2025, 1, 2)
+    path = market_prices_zakat_path(assessment_date: date.iso8601, locale: "en")
+
+    get review_zakat_url, params: { assessment_date: date.iso8601, locale: "en" }
+    assert_select "turbo-frame#zakat-market-prices a[href=?]", path
+
+    results = Zakat::MarketPrices::Result.new(date:, gold: BigDecimal("2332.12"), silver: nil,
+      usd_ils: BigDecimal("3.65"), metals_status: :available, fx_status: :available)
+    Zakat::MarketPrices.any_instance.expects(:call).returns(results)
+    get path, headers: { "Turbo-Frame" => "zakat-market-prices" }
+
+    assert_response :success
+    assert_select "turbo-frame#zakat-market-prices time[datetime=?]", date.iso8601
+    assert_includes response.body, "2332.12 USD per troy ounce"
+    assert_includes response.body, "3.65 ILS per USD"
+    assert_includes response.body, "No price is available for this date."
+  end
+
+  test "validates the market date and requires preview access" do
+    get market_prices_zakat_path(assessment_date: "2025-01-02")
+    assert_redirected_to new_session_url
+
+    sign_in @user
+    Zakat::MarketPrices.any_instance.expects(:call).never
+    get market_prices_zakat_path(assessment_date: "2025-02-30")
+    assert_response :unprocessable_entity
+    get market_prices_zakat_path(assessment_date: Date.tomorrow.iso8601)
+    assert_response :unprocessable_entity
+  end
+
   test "renders Arabic setup and review and keeps the selected date and policy" do
     sign_in @user
 
