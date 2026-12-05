@@ -439,8 +439,13 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-zakat-assistant-answer]", text: /٥٩٥ غرامًا/
     assert_includes response.body, "hanafi-research.md"
-    assert_select "a[href=?][target=_blank]",
+    assert_select "a[href=?]",
       "https://github.com/anasjaidi2/sure/blob/sidequest/zakat/docs/zakat/hanafi-research.md"
+
+    post assistant_zakat_url, params: { locale: "en", question: "شو نصاب زكاة النقد؟", chat_fragment: "1" }
+    assert_response :success
+    assert_select "[data-zakat-assistant-answer]", text: /٥٩٥ غرامًا/
+    assert_select "[data-zakat-assistant-form]", count: 0
   end
 
   test "the assistant falls back when AI is unavailable and stays quiet without a question" do
@@ -452,8 +457,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     post assistant_zakat_url, params: { locale: "en", question: "شو نصاب؟" }
     assert_response :success
     assert_includes response.body, "The AI assistant is not enabled"
-    assert_select "[data-zakat-assistant-answer]", count: 0
-    assert_select "[role=alert]", text: /The AI assistant is not enabled/
+    assert_select "[data-zakat-assistant-answer][role=status]", text: /The AI assistant is not enabled/
 
     get zakat_url, params: { locale: "en" }
     assert_response :success

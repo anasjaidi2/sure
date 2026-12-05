@@ -6,25 +6,17 @@ class Zakat::AssistantTest < ActiveSupport::TestCase
   setup do
     @user = users(:family_admin)
     @user.update!(ai_enabled: true)
-    Current.user = @user
-    Current.family = @user.family
+    Current.session = Session.new(user: @user)
     use_ai_routes
   end
 
   teardown do
-    Current.user = nil
-    Current.family = nil
+    Current.session = nil
   end
 
   test "answers from the documented research and names the source file" do
     captured = {}
-    llm = Object.new
-    llm.define_singleton_method(:chat_response) do |prompt, model:, instructions:|
-      captured[:model] = model
-      captured[:instructions] = instructions
-      Struct.new(:messages).new([ { role: "assistant", content: "نصاب الفضة ٥٩٥ غرامًا (hanafi-research.md)." } ])
-    end
-    Provider::Registry.stubs(:for_concept).with(:llm).returns(llm)
+    stub_answer("نصاب الفضة ٥٩٥ غرامًا (hanafi-research.md).", captured)
 
     answer = Zakat::Assistant.ask("شو نصاب زكاة النقد؟")
 
@@ -39,12 +31,7 @@ class Zakat::AssistantTest < ActiveSupport::TestCase
 
   test "a comparison question receives excerpts from all four schools" do
     captured = {}
-    llm = Object.new
-    llm.define_singleton_method(:chat_response) do |_prompt, model:, instructions:|
-      captured[:instructions] = instructions
-      Struct.new(:messages).new([ { role: "assistant", content: "Hanafi: ... (hanafi-research.md)\nMaliki: ... (maliki-research.md)" } ])
-    end
-    Provider::Registry.stubs(:for_concept).with(:llm).returns(llm)
+    stub_answer("Hanafi: ... (hanafi-research.md)\nMaliki: ... (maliki-research.md)", captured)
 
     answer = Zakat::Assistant.ask("شو الفرق بين المذاهب الأربعة في زكاة النقد؟")
 
@@ -56,26 +43,17 @@ class Zakat::AssistantTest < ActiveSupport::TestCase
   end
 
   test "cites only files that were present in the request" do
-    llm = Object.new
-    llm.define_singleton_method(:chat_response) do |*_args|
-      Struct.new(:messages).new([ { role: "assistant", content: "جواب من ملف غير موجود: fabricated-research.md" } ])
-    end
-    Provider::Registry.stubs(:for_concept).with(:llm).returns(llm)
+    stub_answer("جواب من ملف غير موجود: fabricated-research.md")
 
     answer = Zakat::Assistant.ask("شو نصاب زكاة النقد؟")
 
-    assert_predicate answer, :answered?
+    assert_equal :model_refused, answer.reason
     assert_empty answer.sources
   end
 
   test "retrieves matching sections inside the character budget" do
     captured = {}
-    llm = Object.new
-    llm.define_singleton_method(:chat_response) do |_prompt, model:, instructions:|
-      captured[:instructions] = instructions
-      Struct.new(:messages).new([ { role: "assistant", content: "الجواب." } ])
-    end
-    Provider::Registry.stubs(:for_concept).with(:llm).returns(llm)
+    stub_answer("الجواب.", captured)
 
     Zakat::Assistant.ask("ما حكم الذهب والفضة وعين العقار المؤجر؟")
 
@@ -85,7 +63,7 @@ class Zakat::AssistantTest < ActiveSupport::TestCase
   end
 
   test "an empty question falls back without calling the model" do
-    Provider::Registry.expects(:for_concept).never
+    Provider::Registry.expects(:get_provider).never
 
     answer = Zakat::Assistant.ask("   ")
 
@@ -110,7 +88,7 @@ class Zakat::AssistantTest < ActiveSupport::TestCase
     llm.define_singleton_method(:chat_response) do |*_args|
       raise Ai::Error, "endpoint down"
     end
-    Provider::Registry.stubs(:for_concept).with(:llm).returns(llm)
+    Provider::Registry.stubs(:get_provider).with(:openai).returns(llm)
 
     answer = Zakat::Assistant.ask("شو نصاب زكاة النقد؟")
 
@@ -121,14 +99,22 @@ class Zakat::AssistantTest < ActiveSupport::TestCase
   end
 
   test "a blank model answer falls back instead of rendering nothing" do
-    llm = Object.new
-    llm.define_singleton_method(:chat_response) do |*_args|
-      Struct.new(:messages).new([ { role: "assistant", content: "  " } ])
-    end
-    Provider::Registry.stubs(:for_concept).with(:llm).returns(llm)
+    stub_answer("  ")
 
     answer = Zakat::Assistant.ask("شو نصاب زكاة النقد؟")
 
     assert_equal :fallback, answer.status
   end
+
+  private
+
+    def stub_answer(text, captured = {})
+      llm = Object.new
+      llm.define_singleton_method(:chat_response) do |_prompt, model:, instructions:|
+        captured.merge!(model:, instructions:)
+        data = Struct.new(:messages).new([ Struct.new(:output_text).new(text) ])
+        Provider::Response.new(true, data, nil)
+      end
+      Provider::Registry.stubs(:get_provider).with(:openai).returns(llm)
+    end
 end

@@ -1,0 +1,13 @@
+<% if answer %>
+  <div class="rounded-xl border border-primary px-3 py-2" data-zakat-assistant-answer role="status">
+    <div class="break-words text-sm leading-relaxed text-primary" dir="auto"><%= simple_format(answer.text) %></div>
+    <% if answer.answered? && answer.sources.present? %>
+      <p class="mt-2 text-xs text-secondary"><%= t("zakat.assistant.sources") %></p>
+      <ul class="mt-1 flex flex-wrap gap-2 text-xs">
+        <% answer.sources.each do |source| %>
+          <li><%= link_to source, "#{Zakat::Assistant::GITHUB_BASE}/#{source}", class: "text-link underline", dir: "ltr" %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+<% end %>

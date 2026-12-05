@@ -2,7 +2,7 @@ require "digest"
 
 class ZakatController < ApplicationController
   before_action :require_preview_features!
-  before_action :prepare_review
+  before_action :prepare_review, unless: :assistant_fragment?
 
   def show
   end
@@ -44,7 +44,10 @@ class ZakatController < ApplicationController
     no_store
     if question
       @assistant_answer = Zakat::Assistant.ask(question)
-      @assistant_question = question.strip
+      @assistant_question = question.strip.first(1000)
+    end
+    if assistant_fragment?
+      return render partial: "zakat/assistant_answer", locals: { answer: @assistant_answer }, status: question.present? ? :ok : :unprocessable_entity
     end
     render :show
   end
@@ -59,6 +62,10 @@ class ZakatController < ApplicationController
   end
 
   private
+    def assistant_fragment?
+      action_name == "assistant" && params[:chat_fragment] == "1"
+    end
+
     def prepare_review
       @demo_available = Rails.env.development? || Rails.env.test? || demo_host_match?
       @demo = params[:demo] == "1"

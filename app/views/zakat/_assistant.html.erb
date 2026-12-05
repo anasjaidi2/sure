@@ -1,58 +1,50 @@
-<% # Zakat assistant chat card — Vengeance-UI-inspired glow treatment, built
-   # with Sure design tokens (no raw palette classes or hex literals). %>
-<section class="zakat-assistant space-y-4 rounded-xl border border-primary bg-container p-4 sm:p-6"
-  aria-labelledby="zakat-assistant-title" data-zakat-assistant data-controller="zakat-assistant">
-  <header class="space-y-1">
-    <div class="flex items-center gap-2">
-      <span class="zakat-assistant-orb" aria-hidden="true"></span>
-      <h2 id="zakat-assistant-title" class="text-lg font-semibold text-primary"><%= t("zakat.assistant.title") %></h2>
-    </div>
-    <p class="text-sm text-secondary"><%= t("zakat.assistant.description") %></p>
-  </header>
+<%= turbo_frame_tag "zakat-assistant", class: "block" do %>
+  <section class="space-y-4 rounded-xl border border-primary bg-container p-4 shadow-sm sm:p-5"
+    aria-labelledby="zakat-assistant-title" data-zakat-assistant data-controller="zakat-assistant">
+    <header class="flex items-start gap-3">
+      <span class="grid size-10 shrink-0 place-items-center rounded-lg button-bg-accent text-link" aria-hidden="true">
+        <%= icon "sparkles", size: "sm", color: "current" %>
+      </span>
+      <div class="min-w-0 space-y-1">
+        <h2 id="zakat-assistant-title" class="text-base font-semibold text-primary"><%= t("zakat.assistant.title") %></h2>
+        <p class="text-sm text-secondary"><%= t("zakat.assistant.description") %></p>
+      </div>
+    </header>
 
-  <% if @assistant_question || @assistant_answer %>
-    <div class="space-y-3" data-zakat-assistant-thread>
+    <div class="zakat-assistant-thread space-y-3" role="log" tabindex="0"
+         aria-label="<%= t("zakat.assistant.conversation") %>" data-zakat-assistant-target="thread"
+         data-zakat-assistant-thread <%= "hidden" unless @assistant_question %>>
       <% if @assistant_question %>
-        <p class="rounded-lg border border-primary bg-container p-3 text-sm text-primary">
+        <p class="ms-auto w-fit max-w-full break-words rounded-xl bg-container-inset px-3 py-2 text-sm text-primary">
           <bdi><%= @assistant_question %></bdi>
         </p>
-      <% end %>
-      <% if @assistant_answer %>
-        <% if @assistant_answer.answered? %>
-          <div class="zakat-assistant-glow rounded-lg border border-primary bg-container p-3" data-zakat-assistant-answer>
-            <div class="text-sm leading-relaxed text-primary" dir="auto"><%= simple_format(@assistant_answer.text) %></div>
-            <% if @assistant_answer.sources.any? %>
-              <p class="mt-2 text-xs text-secondary">
-                <%= t("zakat.assistant.sources") %>
-                <% @assistant_answer.sources.each do |file| %>
-                  <%= link_to file, "#{Zakat::Assistant::GITHUB_BASE}/#{file}",
-                        class: "zakat-assistant-source", target: "_blank", rel: "noopener" %>
-                <% end %>
-              </p>
-            <% end %>
-          </div>
-        <% else %>
-          <%= render DS::Alert.new(message: @assistant_answer.text, variant: @assistant_answer.error? ? :error : :info) %>
-        <% end %>
+        <%= render "zakat/assistant_answer", answer: @assistant_answer %>
       <% end %>
     </div>
-  <% end %>
+    <template data-zakat-assistant-target="turnTemplate">
+      <div class="space-y-3">
+        <p class="ms-auto w-fit max-w-full break-words rounded-xl bg-container-inset px-3 py-2 text-sm text-primary"><bdi></bdi></p>
+        <p class="text-sm text-secondary" role="status"><%= t("zakat.assistant.working") %></p>
+      </div>
+    </template>
+    <template data-zakat-assistant-target="errorTemplate">
+      <p class="text-sm text-destructive" role="status"><%= t("zakat.assistant.send_error") %></p>
+    </template>
 
-  <%= styled_form_with url: assistant_zakat_path, method: :post, class: "space-y-2", data: { zakat_assistant_form: true } do |form| %>
-    <%= hidden_field_tag :locale, @review_params[:locale] if @review_params[:locale] %>
-    <%= hidden_field_tag :demo, "1" if @demo && !@setup_error %>
-    <%= form.text_field :question,
-          label: t("zakat.assistant.question_label"),
-          placeholder: t("zakat.assistant.question_placeholder"),
-          maxlength: 1000, required: true, autofocus: false, class: "zakat-assistant-input",
-          data: { zakat_assistant_target: "input" } %>
-    <div class="flex flex-wrap gap-2" data-zakat-assistant-suggestions aria-label="<%= t("zakat.assistant.suggestions") %>">
-      <% t("zakat.assistant.suggestion_list").each do |suggestion| %>
-        <button type="button" class="zakat-assistant-chip" data-action="zakat-assistant#fill" data-suggestion="<%= suggestion %>"><%= suggestion %></button>
-      <% end %>
-    </div>
-    <%= render DS::Button.new(text: t("zakat.assistant.ask"), type: "submit", full_width: true) %>
-  <% end %>
+    <%= form_with url: assistant_zakat_path, method: :post, data: { zakat_assistant_form: true, action: "submit->zakat-assistant#sendQuestion" } do |form| %>
+      <%= hidden_field_tag :locale, @review_params[:locale] if @review_params[:locale] %>
+      <%= hidden_field_tag :demo, "1" if @demo && !@setup_error %>
+      <div class="zakat-assistant-composer flex items-center gap-2 rounded-xl border border-secondary bg-transparent p-2">
+        <%= form.label :question, t("zakat.assistant.question_label"), class: "sr-only" %>
+        <%= form.text_area :question,
+              placeholder: t("zakat.assistant.question_placeholder"),
+              maxlength: 1000, required: true, rows: 2, dir: "auto",
+              class: "zakat-assistant-input min-w-0 flex-1 border-0 bg-transparent px-2 py-1.5 text-base leading-relaxed text-primary caret-current outline-none placeholder:text-secondary focus:ring-0",
+              data: { zakat_assistant_target: "input", action: "keydown.enter->zakat-assistant#submitOnEnter" } %>
+        <%= render DS::Button.new(icon: "arrow-up", variant: :icon_inverse, type: "submit", size: :md,
+                                 aria_label: t("zakat.assistant.ask")) %>
+      </div>
+    <% end %>
 
-  <p class="text-xs text-secondary"><%= t("zakat.assistant.disclaimer") %></p>
-</section>
+  </section>
+<% end %>
